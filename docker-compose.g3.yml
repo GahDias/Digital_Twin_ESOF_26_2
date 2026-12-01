@@ -1,0 +1,8 @@
+services:
+  g3-mock:
+    image: stoplight/prism:5
+    command: mock -h 0.0.0.0 -p 4010 /api/openapi/ingestao.openapi.yaml
+    volumes:
+      - ./openapi/ingestao.openapi.yaml:/api/openapi/ingestao.openapi.yaml:ro
+    ports:
+      - "127.0.0.1:4013:4010"
