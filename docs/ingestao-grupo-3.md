@@ -1,13 +1,36 @@
 # Ingestão de Objetos do Campus — Grupo 3
 
-Proposta v0.1 para revisão dos Grupos 1, 2, 4 e 5. O [OpenAPI](../openapi/ingestao.openapi.yaml) descreve o primeiro recorte de cadastro e atualização de Edificação e Ponto de Interesse. O mock usa os exemplos desse arquivo. A implementação da API segue após a aprovação do contrato.
+Versão v0.1 para revisão dos Grupos 1, 2, 4 e 5. O [OpenAPI](../openapi/ingestao.openapi.yaml) descreve o primeiro recorte de cadastro e atualização de Edificação e Ponto de Interesse. O mock e a API local usam o mesmo contrato.
 
 ## Fluxo de submissão
 
 1. O Leaflet envia uma `Feature` GeoJSON em WGS 84 com longitude e latitude e os atributos do G1. No cadastro, o G3 gera o IRI. Na atualização, o cliente informa o IRI, a versão esperada e a proposta completa. Omitir um atributo opcional da proposta remove esse atributo do objeto.
 2. O G3 converte a geometria para EPSG:31983, valida com o G1 e registra a submissão válida como `PENDENTE`. Uma chave de idempotência por autor evita criar submissões duplicadas em reenvios.
 3. O revisor consulta a proposta e usa a `ETag` retornada em `If-Match` ao aprovar ou rejeitar. A revisão da submissão e a versão do objeto são independentes. `412` é uma revisão da submissão desatualizada. `409` na aprovação pode indicar versão do objeto desatualizada, referência que deixou de existir ou submissão já encerrada.
-4. A aprovação confirma a escrita com o IRI e a nova versão. O G3 pretende registrar objeto, histórico e, quando aplicável, o evento para publicação dentro da mesma transação. O catálogo recebe o evento após a confirmação da escrita.
+4. A aprovação confirma a escrita com o IRI e a nova versão. A API local grava objeto, histórico e, quando aplicável, o registro do evento na mesma transação. A publicação para o catálogo faz parte da integração com o broker.
+
+## Executar a API local
+
+Na raiz do repositório, com Python 3.11 ou superior, instale as dependências e inicie o serviço. Os tokens abaixo são exemplos para uso local.
+
+```bash
+python3 -m venv .ingestao/venv
+source .ingestao/venv/bin/activate
+python -m pip install -r requirements-g3.txt
+export INGESTAO_TOKENS='{"token-autor":{"usuario":"autor.demo","perfil":"autor"},"token-revisor":{"usuario":"revisor.demo","perfil":"revisor"}}'
+export INGESTAO_ORIGENS='http://localhost:5173'
+python -m uvicorn campus_ingestao.api:criar_app --factory --host 127.0.0.1 --port 8003
+```
+
+Abra `http://localhost:8003/docs` para usar o contrato com a API. Nos exemplos de requisição abaixo, use a porta `8003`, o token do autor no envio e o do revisor na decisão. Use o `Location` e a `ETag` devolvidos pela API. A porta `4013` e o cabeçalho `Prefer` são do mock.
+
+A API carrega a fixture do G1 na criação do banco SQLite. Use `INGESTAO_DB` para escolher o arquivo, cujo padrão é `.ingestao/campus.sqlite3`. As submissões, as versões e os eventos pendentes persistem entre reinicializações. Use `INGESTAO_ORIGENS` com uma lista de origens separada por vírgulas para conectar o Leaflet local. Sem `INGESTAO_TOKENS` configurado, as rotas de ingestão recusam acesso. A configuração de identidade compartilhada, a escrita no 3DCityDB e a publicação no RabbitMQ seguem para a etapa de integração.
+
+Para executar os testes do G3:
+
+```bash
+python -m pytest -q tests_g3
+```
 
 ## Executar o mock local
 
