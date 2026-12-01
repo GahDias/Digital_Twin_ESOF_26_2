@@ -1,0 +1,855 @@
+openapi: 3.1.0
+info:
+  title: Ingestão de Objetos do Campus — Grupo 3
+  version: 0.1.0
+  description: >-
+    Proposta para revisão. O G3 recebe desenhos do Leaflet, aplica as regras do
+    Campus Domain v1.0.0 e submete o objeto à revisão antes de escrever no CityDB.
+servers:
+  - url: http://localhost:4013
+    description: Mock Prism local
+security:
+  - token: []
+tags:
+  - name: Submissões
+paths:
+  /v1/submissoes:
+    post:
+      tags: [Submissões]
+      operationId: criarSubmissao
+      summary: Enviar cadastro ou atualização para revisão
+      description: >-
+        A chave é vinculada ao autor autenticado e ao conteúdo. Repetições com a
+        mesma chave e conteúdo retornam o resultado original. O G3 gera o IRI
+        no cadastro e reutiliza objetoId na atualização.
+      parameters:
+        - $ref: '#/components/parameters/ChaveIdempotencia'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $schema: https://json-schema.org/draft/2020-12/schema
+              oneOf:
+                - $ref: '#/components/schemas/Cadastro'
+                - $ref: '#/components/schemas/Atualizacao'
+            examples:
+              cadastroPonto:
+                $ref: '#/components/examples/CadastroPonto'
+              atualizacaoPonto:
+                $ref: '#/components/examples/AtualizacaoPonto'
+              atualizacaoEdificacao:
+                $ref: '#/components/examples/AtualizacaoEdificacao'
+      responses:
+        '201':
+          description: Submissão criada e disponível para revisão
+          headers:
+            Location:
+              description: Caminho da submissão criada
+              required: true
+              schema:
+                type: string
+              example: /v1/submissoes/5523998e-d9eb-4afd-9422-f863c2abfc96
+            ETag:
+              $ref: '#/components/headers/RevisaoInicial'
+          content:
+            application/json:
+              schema:
+                $schema: https://json-schema.org/draft/2020-12/schema
+                allOf:
+                  - $ref: '#/components/schemas/Submissao'
+                  - properties:
+                      estado:
+                        const: PENDENTE
+              examples:
+                pendente:
+                  $ref: '#/components/examples/Pendente'
+                cadastroPendente:
+                  $ref: '#/components/examples/CadastroPendente'
+                edificacaoPendente:
+                  $ref: '#/components/examples/EdificacaoPendente'
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalida'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '409':
+          description: Chave de idempotência reutilizada com conteúdo diferente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                codigo: CHAVE_IDEMPOTENCIA_REUTILIZADA
+                mensagem: A chave de idempotência já foi usada com outro conteúdo.
+        '422':
+          description: Formato ou regras de domínio rejeitaram a entrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              examples:
+                categoriaInvalida:
+                  value:
+                    codigo: OBJETO_INVALIDO
+                    mensagem: O objeto possui erros de validação.
+                    detalhes:
+                      - codigo: G1-SCH-001
+                        regra: INV-09
+                        local: /categoria
+                        mensagem: A categoria deve pertencer ao vocabulário do G1.
+    get:
+      tags: [Submissões]
+      operationId: listarPendencias
+      summary: Listar submissões pendentes para um revisor
+      parameters:
+        - name: estado
+          in: query
+          schema:
+            type: string
+            const: PENDENTE
+            default: PENDENTE
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limite
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Página de submissões pendentes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaPendencias'
+              example:
+                pagina: 1
+                limite: 20
+                total: 1
+                itens:
+                  - id: 5523998e-d9eb-4afd-9422-f863c2abfc96
+                    estado: PENDENTE
+                    revisao: 1
+                    operacao: ATUALIZACAO
+                    objetoId: urn:upm:campus-hig:poi:achados-e-perdidos
+                    versaoEsperada: 1
+                    autor: autor.demo
+                    enviadaEm: '2026-11-30T16:00:00-03:00'
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalida'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+  /v1/submissoes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/SubmissaoId'
+    get:
+      tags: [Submissões]
+      operationId: consultarSubmissao
+      summary: Consultar situação e resultado de uma submissão
+      description: Consulta disponível ao autor ou a um revisor autorizado.
+      responses:
+        '200':
+          description: Situação atual da submissão
+          headers:
+            ETag:
+              $ref: '#/components/headers/Revisao'
+          content:
+            application/json:
+              schema:
+                $schema: https://json-schema.org/draft/2020-12/schema
+                allOf:
+                  - $ref: '#/components/schemas/Submissao'
+                  - required: [proposta]
+              examples:
+                pendente:
+                  $ref: '#/components/examples/Pendente'
+                aprovada:
+                  $ref: '#/components/examples/Aprovada'
+                rejeitada:
+                  $ref: '#/components/examples/Rejeitada'
+                conflito:
+                  $ref: '#/components/examples/EmConflito'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          $ref: '#/components/responses/SubmissaoNaoEncontrada'
+  /v1/submissoes/{id}/aprovar:
+    parameters:
+      - $ref: '#/components/parameters/SubmissaoId'
+      - $ref: '#/components/parameters/RevisaoEsperada'
+    post:
+      tags: [Submissões]
+      operationId: aprovarSubmissao
+      summary: Aprovar uma submissão pendente como revisor
+      description: >-
+        A resposta de sucesso confirma a gravação. Se a versão esperada do
+        objeto ou uma referência divergir na transação, nenhum objeto é
+        alterado e a submissão passa a CONFLITO.
+      responses:
+        '200':
+          description: Submissão aprovada e objeto gravado
+          headers:
+            ETag:
+              $ref: '#/components/headers/RevisaoAposDecisao'
+          content:
+            application/json:
+              schema:
+                $schema: https://json-schema.org/draft/2020-12/schema
+                allOf:
+                  - $ref: '#/components/schemas/Submissao'
+                  - properties:
+                      estado:
+                        const: APROVADA
+              examples:
+                aprovada:
+                  $ref: '#/components/examples/Aprovada'
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalida'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          $ref: '#/components/responses/SubmissaoNaoEncontrada'
+        '409':
+          description: Conflito no objeto ou tentativa de decidir submissão encerrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              examples:
+                versaoObjeto:
+                  $ref: '#/components/examples/ConflitoVersao'
+                referencia:
+                  value:
+                    codigo: REFERENCIA_INDISPONIVEL
+                    mensagem: A edificação referenciada já não está disponível.
+                    detalhes:
+                      - codigo: REFERENCIA_INDISPONIVEL
+                        local: /edificacaoRef
+                        mensagem: Confira as referências antes de enviar outra submissão.
+                encerrada:
+                  $ref: '#/components/examples/SubmissaoEncerrada'
+        '412':
+          $ref: '#/components/responses/RevisaoDesatualizada'
+        '428':
+          $ref: '#/components/responses/RevisaoObrigatoria'
+  /v1/submissoes/{id}/rejeitar:
+    parameters:
+      - $ref: '#/components/parameters/SubmissaoId'
+      - $ref: '#/components/parameters/RevisaoEsperada'
+    post:
+      tags: [Submissões]
+      operationId: rejeitarSubmissao
+      summary: Rejeitar uma submissão pendente como revisor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [justificativa]
+              properties:
+                justificativa:
+                  type: string
+                  minLength: 1
+                  pattern: '\S'
+            example:
+              justificativa: Ajustar o ponto no mapa antes de reenviar.
+      responses:
+        '200':
+          description: Submissão rejeitada com justificativa
+          headers:
+            ETag:
+              $ref: '#/components/headers/RevisaoAposDecisao'
+          content:
+            application/json:
+              schema:
+                $schema: https://json-schema.org/draft/2020-12/schema
+                allOf:
+                  - $ref: '#/components/schemas/Submissao'
+                  - properties:
+                      estado:
+                        const: REJEITADA
+              examples:
+                rejeitada:
+                  $ref: '#/components/examples/Rejeitada'
+        '400':
+          $ref: '#/components/responses/RequisicaoInvalida'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          $ref: '#/components/responses/SubmissaoNaoEncontrada'
+        '409':
+          description: A submissão já foi encerrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              examples:
+                encerrada:
+                  $ref: '#/components/examples/SubmissaoEncerrada'
+        '412':
+          $ref: '#/components/responses/RevisaoDesatualizada'
+        '428':
+          $ref: '#/components/responses/RevisaoObrigatoria'
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: Identidade do autor ou do revisor. A emissão de tokens será acordada com a turma.
+  parameters:
+    ChaveIdempotencia:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+      example: envio-1
+    SubmissaoId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      example: 5523998e-d9eb-4afd-9422-f863c2abfc96
+    RevisaoEsperada:
+      name: If-Match
+      in: header
+      required: true
+      description: Envie a ETag forte devolvida pela API para a revisão consultada.
+      schema:
+        $ref: '#/components/schemas/ETag'
+      example: '"1"'
+  headers:
+    Revisao:
+      description: ETag forte da revisão da submissão
+      required: true
+      schema:
+        $ref: '#/components/schemas/ETag'
+      example: '"1"'
+    RevisaoInicial:
+      description: ETag da submissão criada
+      required: true
+      schema:
+        $ref: '#/components/schemas/ETag'
+      example: '"1"'
+    RevisaoAposDecisao:
+      description: ETag da nova revisão criada pela decisão
+      required: true
+      schema:
+        $ref: '#/components/schemas/ETag'
+      example: '"2"'
+  responses:
+    RequisicaoInvalida:
+      description: Cabeçalho, parâmetro ou corpo inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            codigo: REQUISICAO_INVALIDA
+            mensagem: Confira os campos da requisição.
+    NaoAutenticado:
+      description: Credencial ausente ou inválida
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            codigo: NAO_AUTENTICADO
+            mensagem: Informe uma credencial válida.
+    SemPermissao:
+      description: O usuário autenticado não pode executar a operação
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            codigo: SEM_PERMISSAO
+            mensagem: O usuário não pode executar esta operação.
+    SubmissaoNaoEncontrada:
+      description: Submissão inexistente
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            codigo: SUBMISSAO_NAO_ENCONTRADA
+            mensagem: A submissão não foi encontrada.
+    RevisaoDesatualizada:
+      description: A revisão da submissão diverge de If-Match
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            codigo: REVISAO_DESATUALIZADA
+            mensagem: Consulte a submissão antes de tomar uma nova decisão.
+    RevisaoObrigatoria:
+      description: A decisão exige o cabeçalho If-Match
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            codigo: REVISAO_OBRIGATORIA
+            mensagem: Envie a ETag da revisão consultada no cabeçalho If-Match.
+  schemas:
+    ETag:
+      type: string
+      pattern: '^"[1-9][0-9]*"$'
+    ObjetoId:
+      type: string
+      description: IRI do contrato do G1 para os tipos deste recorte.
+      pattern: '^urn:upm:campus-hig:(edificacao|poi):[a-z0-9-]+$'
+    Posicao:
+      type: array
+      description: Longitude e latitude em WGS 84.
+      minItems: 2
+      maxItems: 2
+      prefixItems:
+        - type: number
+          minimum: -180
+          maximum: 180
+        - type: number
+          minimum: -90
+          maximum: 90
+    PoligonoGeoJSON:
+      type: object
+      additionalProperties: false
+      required: [type, coordinates]
+      properties:
+        type:
+          const: Polygon
+        coordinates:
+          type: array
+          minItems: 1
+          items:
+            type: array
+            minItems: 4
+            items:
+              $ref: '#/components/schemas/Posicao'
+    Feature:
+      type: object
+      additionalProperties: false
+      required: [type, geometry, properties]
+      properties:
+        type:
+          const: Feature
+        geometry:
+          type: object
+          additionalProperties: false
+          required: [type, coordinates]
+          properties:
+            type:
+              enum: [Point, Polygon]
+            coordinates:
+              type: array
+        properties:
+          type: object
+          description: >-
+            Atributos do objeto conforme o G1. O G3 valida os vocabulários e
+            regras do objeto após converter o GeoJSON para o contrato canônico.
+          required: [tipo, nome]
+          propertyNames:
+            not:
+              enum: [id, crs, geometria, metadados]
+          properties:
+            nome:
+              type: string
+              minLength: 1
+            tipo:
+              enum: [PontoDeInteresse, Edificacao]
+      oneOf:
+        - properties:
+            geometry:
+              properties:
+                type:
+                  const: Point
+                coordinates:
+                  $ref: '#/components/schemas/Posicao'
+            properties:
+              required: [categoria]
+              properties:
+                tipo:
+                  const: PontoDeInteresse
+                categoria:
+                  type: string
+                edificacaoRef:
+                  type: string
+                  pattern: '^urn:upm:campus-hig:edificacao:[a-z0-9-]+$'
+        - properties:
+            geometry:
+              $ref: '#/components/schemas/PoligonoGeoJSON'
+            properties:
+              required: [numeroMapa, localizacao, categoriaUso, situacao]
+              properties:
+                tipo:
+                  const: Edificacao
+                numeroMapa:
+                  type: integer
+                  minimum: 1
+                  maximum: 999
+                localizacao:
+                  enum: [interna, externa]
+                categoriaUso:
+                  type: string
+                situacao:
+                  type: string
+                pavimentos:
+                  type: array
+                  items:
+                    type: object
+                    required: [geometria]
+                    properties:
+                      geometria:
+                        $ref: '#/components/schemas/PoligonoGeoJSON'
+    Cadastro:
+      type: object
+      additionalProperties: false
+      required: [operacao, feature]
+      properties:
+        operacao:
+          const: CADASTRO
+        feature:
+          $ref: '#/components/schemas/Feature'
+    Atualizacao:
+      type: object
+      description: >-
+        A Feature descreve o objeto completo após a atualização. Atributos
+        opcionais ausentes são removidos. Identificador, versão e metadados
+        gerenciados pelo servidor seguem as regras do domínio.
+      additionalProperties: false
+      required: [operacao, objetoId, versaoEsperada, feature]
+      properties:
+        operacao:
+          const: ATUALIZACAO
+        objetoId:
+          $ref: '#/components/schemas/ObjetoId'
+        versaoEsperada:
+          type: integer
+          minimum: 1
+        feature:
+          $ref: '#/components/schemas/Feature'
+      if:
+        properties:
+          feature:
+            properties:
+              properties:
+                properties:
+                  tipo:
+                    const: Edificacao
+      then:
+        properties:
+          objetoId:
+            pattern: '^urn:upm:campus-hig:edificacao:'
+      else:
+        properties:
+          objetoId:
+            pattern: '^urn:upm:campus-hig:poi:'
+    Submissao:
+      $schema: https://json-schema.org/draft/2020-12/schema
+      type: object
+      additionalProperties: false
+      required: [id, estado, revisao, operacao, objetoId, autor, enviadaEm]
+      properties:
+        id:
+          type: string
+          format: uuid
+        estado:
+          enum: [PENDENTE, APROVADA, REJEITADA, CONFLITO]
+        revisao:
+          type: integer
+          minimum: 1
+        operacao:
+          enum: [CADASTRO, ATUALIZACAO]
+        objetoId:
+          $ref: '#/components/schemas/ObjetoId'
+        versaoEsperada:
+          type: integer
+          minimum: 1
+        autor:
+          type: string
+          minLength: 1
+        enviadaEm:
+          type: string
+          format: date-time
+        proposta:
+          $ref: '#/components/schemas/Feature'
+        resultado:
+          type: object
+          additionalProperties: false
+          required: [objetoId, versao]
+          properties:
+            objetoId:
+              $ref: '#/components/schemas/ObjetoId'
+            versao:
+              type: integer
+              minimum: 1
+        decisao:
+          type: object
+          additionalProperties: false
+          required: [revisor, decididaEm]
+          properties:
+            revisor:
+              type: string
+              minLength: 1
+            decididaEm:
+              type: string
+              format: date-time
+            justificativa:
+              type: string
+              minLength: 1
+        erro:
+          $ref: '#/components/schemas/Erro'
+      allOf:
+        - if:
+            properties:
+              operacao:
+                const: ATUALIZACAO
+          then:
+            required: [versaoEsperada]
+        - if:
+            properties:
+              estado:
+                const: APROVADA
+          then:
+            required: [decisao, resultado]
+        - if:
+            properties:
+              estado:
+                const: REJEITADA
+          then:
+            required: [decisao]
+            properties:
+              decisao:
+                required: [justificativa]
+        - if:
+            properties:
+              estado:
+                const: CONFLITO
+          then:
+            required: [decisao, erro]
+    PaginaPendencias:
+      $schema: https://json-schema.org/draft/2020-12/schema
+      type: object
+      additionalProperties: false
+      required: [pagina, limite, total, itens]
+      properties:
+        pagina:
+          type: integer
+          minimum: 1
+        limite:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+        itens:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/Submissao'
+              - properties:
+                  estado:
+                    const: PENDENTE
+    Erro:
+      type: object
+      additionalProperties: false
+      required: [codigo, mensagem]
+      properties:
+        codigo:
+          type: string
+        mensagem:
+          type: string
+        detalhes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [codigo, mensagem]
+            properties:
+              codigo:
+                type: string
+              regra:
+                type: string
+              local:
+                type: string
+                description: JSON Pointer no documento validado.
+              mensagem:
+                type: string
+        versaoEsperada:
+          type: integer
+          minimum: 1
+        versaoAtual:
+          type: integer
+          minimum: 1
+  examples:
+    CadastroPonto:
+      value:
+        operacao: CADASTRO
+        feature: &propostaCadastroPonto
+          type: Feature
+          geometry:
+            type: Point
+            coordinates: [-46.65190, -23.54724]
+          properties:
+            tipo: PontoDeInteresse
+            nome: Balcão de informações
+            categoria: atendimento
+            edificacaoRef: urn:upm:campus-hig:edificacao:31
+    AtualizacaoPonto:
+      value:
+        operacao: ATUALIZACAO
+        objetoId: urn:upm:campus-hig:poi:achados-e-perdidos
+        versaoEsperada: 1
+        feature: &propostaAtualizacaoPonto
+          type: Feature
+          geometry:
+            type: Point
+            coordinates: [-46.65172371, -23.54774259]
+          properties:
+            tipo: PontoDeInteresse
+            nome: Achados e Perdidos
+            categoria: achados-e-perdidos
+    AtualizacaoEdificacao:
+      value:
+        operacao: ATUALIZACAO
+        objetoId: urn:upm:campus-hig:edificacao:31
+        versaoEsperada: 1
+        feature: &propostaAtualizacaoEdificacao
+          type: Feature
+          geometry:
+            type: Polygon
+            coordinates:
+              - - [-46.65201123, -23.54712522]
+                - [-46.65179185, -23.54712755]
+                - [-46.65179469, -23.54735508]
+                - [-46.65201407, -23.54735275]
+                - [-46.65201123, -23.54712522]
+          properties:
+            tipo: Edificacao
+            numeroMapa: 31
+            nome: Faculdade de Computação e Informática (FCI)
+            homenageado: Ed. Paulo Breda Filho
+            localizacao: interna
+            categoriaUso: ensino
+            unidadesOcupantes: [FCI]
+            situacao: ativo
+    Pendente:
+      value:
+        id: 5523998e-d9eb-4afd-9422-f863c2abfc96
+        estado: PENDENTE
+        revisao: 1
+        operacao: ATUALIZACAO
+        objetoId: urn:upm:campus-hig:poi:achados-e-perdidos
+        versaoEsperada: 1
+        autor: autor.demo
+        enviadaEm: '2026-11-30T16:00:00-03:00'
+        proposta: *propostaAtualizacaoPonto
+    CadastroPendente:
+      value:
+        id: 5523998e-d9eb-4afd-9422-f863c2abfc96
+        estado: PENDENTE
+        revisao: 1
+        operacao: CADASTRO
+        objetoId: urn:upm:campus-hig:poi:balcao-de-informacoes
+        autor: autor.demo
+        enviadaEm: '2026-11-30T16:00:00-03:00'
+        proposta: *propostaCadastroPonto
+    EdificacaoPendente:
+      value:
+        id: 5523998e-d9eb-4afd-9422-f863c2abfc96
+        estado: PENDENTE
+        revisao: 1
+        operacao: ATUALIZACAO
+        objetoId: urn:upm:campus-hig:edificacao:31
+        versaoEsperada: 1
+        autor: autor.demo
+        enviadaEm: '2026-11-30T16:00:00-03:00'
+        proposta: *propostaAtualizacaoEdificacao
+    Aprovada:
+      value:
+        id: 5523998e-d9eb-4afd-9422-f863c2abfc96
+        estado: APROVADA
+        revisao: 2
+        operacao: ATUALIZACAO
+        objetoId: urn:upm:campus-hig:poi:achados-e-perdidos
+        versaoEsperada: 1
+        autor: autor.demo
+        enviadaEm: '2026-11-30T16:00:00-03:00'
+        proposta: *propostaAtualizacaoPonto
+        decisao:
+          revisor: revisor.demo
+          decididaEm: '2026-11-30T16:05:00-03:00'
+        resultado:
+          objetoId: urn:upm:campus-hig:poi:achados-e-perdidos
+          versao: 2
+    Rejeitada:
+      value:
+        id: 5523998e-d9eb-4afd-9422-f863c2abfc96
+        estado: REJEITADA
+        revisao: 2
+        operacao: ATUALIZACAO
+        objetoId: urn:upm:campus-hig:poi:achados-e-perdidos
+        versaoEsperada: 1
+        autor: autor.demo
+        enviadaEm: '2026-11-30T16:00:00-03:00'
+        proposta: *propostaAtualizacaoPonto
+        decisao:
+          revisor: revisor.demo
+          decididaEm: '2026-11-30T16:05:00-03:00'
+          justificativa: Ajustar o ponto no mapa antes de reenviar.
+    EmConflito:
+      value:
+        id: 5523998e-d9eb-4afd-9422-f863c2abfc96
+        estado: CONFLITO
+        revisao: 2
+        operacao: ATUALIZACAO
+        objetoId: urn:upm:campus-hig:poi:achados-e-perdidos
+        versaoEsperada: 1
+        autor: autor.demo
+        enviadaEm: '2026-11-30T16:00:00-03:00'
+        proposta: *propostaAtualizacaoPonto
+        decisao:
+          revisor: revisor.demo
+          decididaEm: '2026-11-30T16:05:00-03:00'
+        erro:
+          codigo: VERSAO_OBJETO_DESATUALIZADA
+          mensagem: O objeto foi atualizado após o envio desta submissão.
+          versaoEsperada: 1
+          versaoAtual: 2
+    ConflitoVersao:
+      value:
+        codigo: VERSAO_OBJETO_DESATUALIZADA
+        mensagem: O objeto foi atualizado após o envio desta submissão.
+        versaoEsperada: 1
+        versaoAtual: 2
+    SubmissaoEncerrada:
+      value:
+        codigo: SUBMISSAO_ENCERRADA
+        mensagem: A submissão já recebeu uma decisão.
