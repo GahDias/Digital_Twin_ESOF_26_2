@@ -1,6 +1,6 @@
 # Ingestão de Objetos do Campus — Grupo 3
 
-Versão v0.1 para revisão dos Grupos 1, 2, 4 e 5. O [OpenAPI](../openapi/ingestao.openapi.yaml) descreve o primeiro recorte de cadastro e atualização de Edificação e Ponto de Interesse. O mock e a API local usam o mesmo contrato.
+Versão v0.1 do módulo de ingestão do campus. O [OpenAPI](../openapi/ingestao.openapi.yaml) descreve o primeiro recorte de cadastro e atualização de Edificação e Ponto de Interesse. O mock e a API local usam o mesmo contrato.
 
 ## Fluxo de submissão
 
@@ -95,13 +95,11 @@ O exemplo `409` indica que a versão esperada era 1 e a versão atual é 2. O me
 
 O mock seleciona exemplos de corpo por meio do cabeçalho `Prefer`. Para simular uma decisão, use a consulta pendente, cuja `ETag` é `"1"`. Ao selecionar um estado final no `GET`, o corpo muda e o Prism mantém a `ETag` de exemplo do endpoint. Para testar a atualização da `ETag`, use a resposta `200` de aprovação ou rejeição. [Guia de mock do Prism](https://github.com/stoplightio/prism/blob/main/docs/guides/01-mocking.md)
 
-## Pontos para revisão das integrações
+## Interfaces de integração
 
-| Grupo | Ponto para validar |
-| --- | --- |
-| G1 | Reaproveitar `campus_domain.de_geojson()`, os vocabulários e a validação do domínio. O G3 fornece o IRI ao conversor, preserva código, invariante e caminho dos erros e revalida o contexto espacial na aprovação. Confirmar geração do IRI e os metadados do [histórico canônico](../schemas/json/historico-do-objeto.schema.json). |
-| G2 | O contêiner do [PR #1](https://github.com/antoniocesarluna/Digital_Twin_ESOF_26_2/pull/1) é a base proposta, com 3DCityDB v5 e SRID 31983. O G3 propõe preparar o adaptador de escrita. Confirmar o caminho para a gravação do objeto, os schemas e as permissões para histórico e registro durável de eventos. |
-| G4 | Confirmar RabbitMQ, a chave `campus.<tipo>` e a fonte consultada após o evento. O G3 prevê publicar `ObjetoUrbanoCadastrado` e `GeometriaAtualizada` conforme o [schema do G1](../schemas/json/evento-de-dominio.schema.json). O consumidor deduplica pelo `idEvento` e preserva a versão mais recente. Notificação de mudança apenas textual requer acordo com G1 e G4. |
-| G5 | Confirmar campos do GeoJSON e o uso de `Location`, `ETag`, estados e erros no Leaflet. Validar cadastro, atualização, revisão e conflito com os exemplos do mock. |
+- A ingestão usa `campus_domain.de_geojson()` e preserva o código, a invariante e o caminho nos erros do domínio. A aprovação revalida o contexto espacial e registra o [histórico canônico](../schemas/json/historico-do-objeto.schema.json).
+- A integração de persistência tem como base o contêiner do [PR #1](https://github.com/antoniocesarluna/Digital_Twin_ESOF_26_2/pull/1), com 3DCityDB v5 e SRID 31983. O caminho de gravação e as permissões para histórico e eventos estão pendentes de definição.
+- O contrato prevê `ObjetoUrbanoCadastrado` e `GeometriaAtualizada`, conforme o [schema de eventos](../schemas/json/evento-de-dominio.schema.json), com chave `campus.<tipo>`. A integração com o RabbitMQ, a fonte do objeto no catálogo e a notificação de mudanças apenas textuais estão pendentes.
+- O cliente Leaflet pode usar `Location` para acompanhar a submissão criada e `ETag` no envio de uma decisão. O mock fornece exemplos de estados e erros do contrato.
 
 O primeiro recorte usa objetos individuais. A importação de arquivos e lotes continua prevista para uma etapa posterior.
