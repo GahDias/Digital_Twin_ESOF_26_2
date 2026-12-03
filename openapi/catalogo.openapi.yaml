@@ -1,0 +1,1002 @@
+openapi: 3.1.0
+info:
+  title: Catálogo e Busca de Objetos do Campus — Grupo 4
+  version: 0.1.0
+  description: >-
+    Proposta para aprovação (decisão A-01 da especificação do G4). Esta API
+    somente lê os objetos publicados do campus: busca por texto, classificação,
+    bounding box e raio, consulta pelo IRI e acesso ao histórico de versões.
+    Os schemas descrevem projeções de consulta em GeoJSON (RFC 7946, WGS 84) e
+    não substituem o JSON Schema canônico do Campus Domain (G1 1.0.0). Os
+    códigos de classificação são um retrato dos vocabulários G1 1.0.0. Não há
+    cadastro, alteração nem aprovação pelo catálogo.
+servers:
+  - url: http://localhost:4014
+    description: Mock Prism local
+security:
+  - token: []
+tags:
+  - name: Objetos
+  - name: Histórico
+paths:
+  /v1/objetos:
+    get:
+      tags: [Objetos]
+      operationId: buscarObjetos
+      summary: Buscar objetos publicados
+      description: >-
+        Filtros diferentes são combinados por AND. Parâmetros desconhecidos,
+        repetidos, malformados ou incompatíveis com o tipo retornam 400; nenhum
+        filtro é ignorado em silêncio. Coordenadas em WGS 84, na ordem
+        longitude, latitude. A bbox retorna objetos cuja geometria cruza ou
+        toca o retângulo. O raio é medido em metros no CRS canônico EPSG:31983,
+        até a geometria completa do objeto. bbox não se combina com centro e
+        raio. Os itens são ordenados pelo IRI, e o total é contado antes do
+        recorte da página. Não há filtro implícito de situação.
+      parameters:
+        - $ref: '#/components/parameters/Q'
+        - $ref: '#/components/parameters/Tipo'
+        - $ref: '#/components/parameters/CategoriaUso'
+        - $ref: '#/components/parameters/NumeroMapa'
+        - $ref: '#/components/parameters/Localizacao'
+        - $ref: '#/components/parameters/Situacao'
+        - $ref: '#/components/parameters/Categoria'
+        - $ref: '#/components/parameters/Classe'
+        - $ref: '#/components/parameters/Revestimento'
+        - $ref: '#/components/parameters/Cobertura'
+        - $ref: '#/components/parameters/Bbox'
+        - $ref: '#/components/parameters/Centro'
+        - $ref: '#/components/parameters/Raio'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/Deslocamento'
+      responses:
+        '200':
+          description: Coleção paginada dos retratos correntes. Uma busca sem resultados também é 200.
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/Requisicao'
+          content:
+            application/geo+json:
+              schema:
+                $ref: '#/components/schemas/ColecaoObjetos'
+              examples:
+                listaPontos:
+                  $ref: '#/components/examples/ListaPontos'
+                listaVazia:
+                  $ref: '#/components/examples/ListaVazia'
+        '400':
+          description: Parâmetro desconhecido, repetido, malformado, fora dos limites ou incompatível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              examples:
+                bboxInvalida:
+                  $ref: '#/components/examples/BboxInvalida'
+                filtroIncompativel:
+                  $ref: '#/components/examples/FiltroIncompativel'
+                parametroRepetido:
+                  $ref: '#/components/examples/ParametroRepetido'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/DependenciaIndisponivel'
+  /v1/objetos/{objetoId}:
+    get:
+      tags: [Objetos]
+      operationId: consultarObjeto
+      summary: Consultar o retrato corrente de um objeto pelo IRI
+      description: >-
+        Exige o IRI completo; o número do mapa não é identificador. A
+        Edificação preserva seus Pavimentos em properties.pavimentos, com
+        geometrias também em WGS 84.
+      parameters:
+        - $ref: '#/components/parameters/ObjetoId'
+      responses:
+        '200':
+          description: Retrato corrente publicado
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/Requisicao'
+          content:
+            application/geo+json:
+              schema:
+                $ref: '#/components/schemas/Feature'
+              examples:
+                edificacao41:
+                  $ref: '#/components/examples/Edificacao41'
+        '400':
+          $ref: '#/components/responses/IdentificadorInvalido'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          $ref: '#/components/responses/ObjetoNaoEncontrado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/DependenciaIndisponivel'
+  /v1/objetos/{objetoId}/versoes:
+    get:
+      tags: [Histórico]
+      operationId: listarVersoes
+      summary: Listar as versões de um objeto
+      description: >-
+        Versões em ordem decrescente. Cada versão é um retrato completo com
+        período de validade [validoDe, validoAte); a vigente não tem validoAte.
+        Histórico indisponível no repositório retorna 503, nunca uma lista
+        vazia fabricada.
+      parameters:
+        - $ref: '#/components/parameters/ObjetoId'
+        - $ref: '#/components/parameters/Limite'
+        - $ref: '#/components/parameters/Deslocamento'
+      responses:
+        '200':
+          description: Resumos das versões, sem os retratos
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/Requisicao'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaVersoes'
+              examples:
+                versoes41:
+                  $ref: '#/components/examples/Versoes41'
+        '400':
+          $ref: '#/components/responses/IdentificadorInvalido'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          $ref: '#/components/responses/ObjetoNaoEncontrado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/HistoricoIndisponivel'
+  /v1/objetos/{objetoId}/versoes/{versao}:
+    get:
+      tags: [Histórico]
+      operationId: consultarVersao
+      summary: Recuperar um retrato histórico
+      description: Consultar uma versão antiga não altera a versão corrente.
+      parameters:
+        - $ref: '#/components/parameters/ObjetoId'
+        - name: versao
+          in: path
+          required: true
+          description: Número da versão do objeto (metadados.versao), não a versão da API.
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        '200':
+          description: Versão completa, com o retrato em WGS 84
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/Requisicao'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Versao'
+              examples:
+                versao41v1:
+                  $ref: '#/components/examples/Versao41v1'
+        '400':
+          $ref: '#/components/responses/IdentificadorInvalido'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          $ref: '#/components/responses/ObjetoNaoEncontrado'
+        '500':
+          $ref: '#/components/responses/ErroInterno'
+        '503':
+          $ref: '#/components/responses/HistoricoIndisponivel'
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: >-
+        Proposta. Emissor, validação e permissões dependem do acordo de
+        identidade com G3 e G5 (decisão A-03). O Bearer do mock é ilustrativo.
+  headers:
+    Requisicao:
+      description: Correlação da requisição; reaproveita o X-Request-Id recebido quando válido.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9._-]{1,64}$'
+  parameters:
+    ObjetoId:
+      name: objetoId
+      in: path
+      required: true
+      description: IRI completo e estável do objeto (ADR-005 do G1).
+      schema:
+        $ref: '#/components/schemas/ObjetoId'
+      example: urn:upm:campus-hig:edificacao:41
+    Q:
+      name: q
+      in: query
+      description: >-
+        Termos procurados, sem diferenciar maiúsculas e acentos. Todos os termos
+        devem ocorrer em nome, homenageado, unidadesOcupantes ou
+        endereco.logradouro; termos diferentes podem ocorrer em campos
+        diferentes. Após remover espaços nas extremidades, deve manter pelo
+        menos 2 caracteres.
+      schema:
+        type: string
+        minLength: 2
+        maxLength: 200
+      example: computacao
+    Tipo:
+      name: tipo
+      in: query
+      description: Tipo consultável. Quando omitido, a busca abrange os quatro.
+      schema:
+        $ref: '#/components/schemas/TipoObjeto'
+    CategoriaUso:
+      name: categoriaUso
+      in: query
+      description: Código do vocabulário categoriaUso do G1. Exige tipo=Edificacao.
+      schema:
+        $ref: '#/components/schemas/CategoriaUso'
+    NumeroMapa:
+      name: numeroMapa
+      in: query
+      description: Número do mapa. Exige tipo=Edificacao. Interna 40 e externa 40 são objetos distintos.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 999
+    Localizacao:
+      name: localizacao
+      in: query
+      description: Exige tipo=Edificacao.
+      schema:
+        $ref: '#/components/schemas/Localizacao'
+    Situacao:
+      name: situacao
+      in: query
+      description: Código do vocabulário situacao do G1. Exige tipo=Edificacao. Sem filtro implícito.
+      schema:
+        $ref: '#/components/schemas/Situacao'
+    Categoria:
+      name: categoria
+      in: query
+      description: Código do vocabulário categoriaPontoDeInteresse do G1. Exige tipo=PontoDeInteresse.
+      schema:
+        $ref: '#/components/schemas/CategoriaPontoDeInteresse'
+    Classe:
+      name: classe
+      in: query
+      description: Código do vocabulário classeVia do G1. Exige tipo=Via.
+      schema:
+        $ref: '#/components/schemas/ClasseVia'
+    Revestimento:
+      name: revestimento
+      in: query
+      description: Código do vocabulário revestimento do G1. Exige tipo=Via.
+      schema:
+        $ref: '#/components/schemas/Revestimento'
+    Cobertura:
+      name: cobertura
+      in: query
+      description: Código do vocabulário coberturaVegetal do G1. Exige tipo=AreaVerde.
+      schema:
+        $ref: '#/components/schemas/CoberturaVegetal'
+    Bbox:
+      name: bbox
+      in: query
+      description: >-
+        minLongitude,minLatitude,maxLongitude,maxLatitude em WGS 84. Mínimos
+        estritamente menores que os máximos; o antimeridiano não é suportado.
+        Não combina com centro e raio.
+      schema:
+        type: string
+        pattern: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?,[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?,[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?,[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$'
+      example: -46.653,-23.549,-46.650,-23.546
+    Centro:
+      name: centro
+      in: query
+      description: longitude,latitude em WGS 84. Deve ser acompanhado de raio.
+      schema:
+        type: string
+        pattern: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?,[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$'
+      example: -46.65172371,-23.54774259
+    Raio:
+      name: raio
+      in: query
+      description: Distância máxima em metros, medida em EPSG:31983. Exige centro.
+      schema:
+        type: number
+        exclusiveMinimum: 0
+        maximum: 5000
+      example: 50
+    Limite:
+      name: limite
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Deslocamento:
+      name: deslocamento
+      in: query
+      description: Sem snapshot entre páginas; alterações concorrentes podem deslocar itens.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+  responses:
+    IdentificadorInvalido:
+      description: IRI fora do padrão ou parâmetro inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          examples:
+            identificadorInvalido:
+              $ref: '#/components/examples/IdentificadorInvalido'
+    NaoAutenticado:
+      description: Credencial ausente ou inválida
+      headers:
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            codigo: NAO_AUTENTICADO
+            mensagem: Informe uma credencial válida.
+    SemPermissao:
+      description: Identidade reconhecida, sem permissão de consulta
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            codigo: SEM_PERMISSAO
+            mensagem: O usuário não tem permissão de consulta.
+    ObjetoNaoEncontrado:
+      description: IRI consultável não encontrado ou versão inexistente
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          examples:
+            objetoNaoEncontrado:
+              value:
+                codigo: OBJETO_NAO_ENCONTRADO
+                mensagem: Objeto não encontrado.
+            versaoNaoEncontrada:
+              value:
+                codigo: VERSAO_NAO_ENCONTRADA
+                mensagem: Versão não encontrada.
+    DependenciaIndisponivel:
+      description: Repositório de leitura indisponível, timeout ou dados que não podem ser representados
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          examples:
+            dependenciaIndisponivel:
+              $ref: '#/components/examples/DependenciaIndisponivel'
+            dadosInvalidos:
+              value:
+                codigo: DADOS_INVALIDOS
+                mensagem: O repositório devolveu dados que não podem ser representados.
+    HistoricoIndisponivel:
+      description: Histórico indisponível, repositório indisponível ou dados que não podem ser representados
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          examples:
+            historicoIndisponivel:
+              value:
+                codigo: HISTORICO_INDISPONIVEL
+                mensagem: O histórico deste objeto não está disponível.
+            dependenciaIndisponivel:
+              $ref: '#/components/examples/DependenciaIndisponivel'
+    ErroInterno:
+      description: Falha interna não prevista
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            codigo: ERRO_INTERNO
+            mensagem: Falha interna não prevista.
+  schemas:
+    ObjetoId:
+      type: string
+      description: IRI de Edificação, Via, Ponto de Interesse ou Área Verde. Pavimento não é consultável de forma independente.
+      pattern: '^urn:upm:campus-hig:(edificacao|via|poi|area-verde):[a-z0-9-]+$'
+    TipoObjeto:
+      type: string
+      enum: [Edificacao, Via, PontoDeInteresse, AreaVerde]
+    CategoriaUso:
+      type: string
+      description: Vocabulário categoriaUso do G1 1.0.0.
+      enum: [ensino, pesquisa, administrativo, cultural, religioso, esportivo, alimentacao, educacao-basica, misto]
+    Situacao:
+      type: string
+      description: Vocabulário situacao do G1 1.0.0.
+      enum: [ativo, planejado, em-obra, desativado]
+    Localizacao:
+      type: string
+      enum: [interna, externa]
+    CategoriaPontoDeInteresse:
+      type: string
+      description: Vocabulário categoriaPontoDeInteresse do G1 1.0.0.
+      enum: [portaria, atendimento, achados-e-perdidos, alimentacao, auditorio, quadra-esportiva, servico]
+    ClasseVia:
+      type: string
+      description: Vocabulário classeVia do G1 1.0.0.
+      enum: [publica, interna]
+    Revestimento:
+      type: string
+      description: Vocabulário revestimento do G1 1.0.0.
+      enum: [asfalto, concreto, intertravado, pedra, nao-informado]
+    CoberturaVegetal:
+      type: string
+      description: Vocabulário coberturaVegetal do G1 1.0.0.
+      enum: [arborea, gramado, jardim, misto]
+    DataHora:
+      type: string
+      format: date-time
+    Posicao:
+      type: array
+      description: longitude, latitude em WGS 84.
+      minItems: 2
+      maxItems: 2
+      items:
+        type: number
+    Ponto:
+      type: object
+      additionalProperties: false
+      required: [type, coordinates]
+      properties:
+        type:
+          const: Point
+        coordinates:
+          $ref: '#/components/schemas/Posicao'
+    LinhaPoligonal:
+      type: object
+      additionalProperties: false
+      required: [type, coordinates]
+      properties:
+        type:
+          const: LineString
+        coordinates:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/Posicao'
+    Poligono:
+      type: object
+      description: Anéis fechados; exterior anti-horário e interiores horários (RFC 7946).
+      additionalProperties: false
+      required: [type, coordinates]
+      properties:
+        type:
+          const: Polygon
+        coordinates:
+          type: array
+          minItems: 1
+          items:
+            type: array
+            minItems: 4
+            items:
+              $ref: '#/components/schemas/Posicao'
+    Endereco:
+      type: object
+      additionalProperties: false
+      required: [logradouro, numero]
+      properties:
+        logradouro:
+          type: string
+        numero:
+          type: string
+        complemento:
+          type: string
+        municipio:
+          type: string
+        uf:
+          type: string
+    Metadados:
+      type: object
+      description: Opcional no G1. Quando ausente, o catálogo não inventa versão nem data.
+      additionalProperties: false
+      required: [versao]
+      properties:
+        versao:
+          type: integer
+          minimum: 1
+          description: Versão do objeto; não é a versão da API nem a revisão de uma submissão do G3.
+        atualizadoEm:
+          $ref: '#/components/schemas/DataHora'
+        alteradoPor:
+          type: string
+        fonte:
+          type: string
+    Pavimento:
+      type: object
+      additionalProperties: false
+      required: [id, numero, nome, geometria]
+      properties:
+        id:
+          type: string
+        numero:
+          type: integer
+          minimum: -5
+          maximum: 60
+        nome:
+          type: string
+        unidadesOcupantes:
+          type: array
+          items:
+            type: string
+        geometria:
+          $ref: '#/components/schemas/Poligono'
+    PropriedadesEdificacao:
+      type: object
+      additionalProperties: false
+      required: [tipo, numeroMapa, nome, localizacao, categoriaUso, situacao]
+      properties:
+        tipo:
+          const: Edificacao
+        numeroMapa:
+          type: integer
+          minimum: 1
+          maximum: 999
+        nome:
+          type: string
+        homenageado:
+          type: string
+        localizacao:
+          $ref: '#/components/schemas/Localizacao'
+        categoriaUso:
+          $ref: '#/components/schemas/CategoriaUso'
+        unidadesOcupantes:
+          type: array
+          items:
+            type: string
+        endereco:
+          $ref: '#/components/schemas/Endereco'
+        situacao:
+          $ref: '#/components/schemas/Situacao'
+        pavimentos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Pavimento'
+        metadados:
+          $ref: '#/components/schemas/Metadados'
+      if:
+        properties:
+          localizacao:
+            const: externa
+      then:
+        required: [endereco]
+    PropriedadesVia:
+      type: object
+      additionalProperties: false
+      required: [tipo, nome, classe]
+      properties:
+        tipo:
+          const: Via
+        nome:
+          type: string
+        classe:
+          $ref: '#/components/schemas/ClasseVia'
+        revestimento:
+          $ref: '#/components/schemas/Revestimento'
+        metadados:
+          $ref: '#/components/schemas/Metadados'
+    PropriedadesPontoDeInteresse:
+      type: object
+      additionalProperties: false
+      required: [tipo, nome, categoria]
+      properties:
+        tipo:
+          const: PontoDeInteresse
+        nome:
+          type: string
+        categoria:
+          $ref: '#/components/schemas/CategoriaPontoDeInteresse'
+        numeroPortaria:
+          type: integer
+          minimum: 1
+        endereco:
+          $ref: '#/components/schemas/Endereco'
+        edificacaoRef:
+          type: string
+        metadados:
+          $ref: '#/components/schemas/Metadados'
+      if:
+        properties:
+          categoria:
+            const: portaria
+      then:
+        required: [numeroPortaria, endereco]
+    PropriedadesAreaVerde:
+      type: object
+      additionalProperties: false
+      required: [tipo, nome, cobertura]
+      properties:
+        tipo:
+          const: AreaVerde
+        nome:
+          type: string
+        cobertura:
+          $ref: '#/components/schemas/CoberturaVegetal'
+        metadados:
+          $ref: '#/components/schemas/Metadados'
+    FeatureEdificacao:
+      type: object
+      additionalProperties: false
+      required: [type, id, geometry, properties]
+      properties:
+        type:
+          const: Feature
+        id:
+          $ref: '#/components/schemas/ObjetoId'
+        geometry:
+          $ref: '#/components/schemas/Poligono'
+        properties:
+          $ref: '#/components/schemas/PropriedadesEdificacao'
+    FeatureVia:
+      type: object
+      additionalProperties: false
+      required: [type, id, geometry, properties]
+      properties:
+        type:
+          const: Feature
+        id:
+          $ref: '#/components/schemas/ObjetoId'
+        geometry:
+          $ref: '#/components/schemas/LinhaPoligonal'
+        properties:
+          $ref: '#/components/schemas/PropriedadesVia'
+    FeaturePontoDeInteresse:
+      type: object
+      additionalProperties: false
+      required: [type, id, geometry, properties]
+      properties:
+        type:
+          const: Feature
+        id:
+          $ref: '#/components/schemas/ObjetoId'
+        geometry:
+          $ref: '#/components/schemas/Ponto'
+        properties:
+          $ref: '#/components/schemas/PropriedadesPontoDeInteresse'
+    FeatureAreaVerde:
+      type: object
+      additionalProperties: false
+      required: [type, id, geometry, properties]
+      properties:
+        type:
+          const: Feature
+        id:
+          $ref: '#/components/schemas/ObjetoId'
+        geometry:
+          $ref: '#/components/schemas/Poligono'
+        properties:
+          $ref: '#/components/schemas/PropriedadesAreaVerde'
+    Feature:
+      description: Objeto do campus; id é o IRI e properties preserva os atributos do G1, sem crs.
+      oneOf:
+        - $ref: '#/components/schemas/FeatureEdificacao'
+        - $ref: '#/components/schemas/FeatureVia'
+        - $ref: '#/components/schemas/FeaturePontoDeInteresse'
+        - $ref: '#/components/schemas/FeatureAreaVerde'
+    Paginacao:
+      type: object
+      additionalProperties: false
+      required: [limite, deslocamento, total]
+      properties:
+        limite:
+          type: integer
+          minimum: 1
+          maximum: 100
+        deslocamento:
+          type: integer
+          minimum: 0
+        total:
+          type: integer
+          minimum: 0
+          description: Total depois dos filtros e antes do recorte da página.
+    ColecaoObjetos:
+      type: object
+      additionalProperties: false
+      required: [type, features, paginacao]
+      properties:
+        type:
+          const: FeatureCollection
+        features:
+          type: array
+          items:
+            $ref: '#/components/schemas/Feature'
+        paginacao:
+          $ref: '#/components/schemas/Paginacao'
+    ResumoVersao:
+      type: object
+      additionalProperties: false
+      required: [versao, validoDe, alteradoPor, motivo]
+      properties:
+        versao:
+          type: integer
+          minimum: 1
+        validoDe:
+          $ref: '#/components/schemas/DataHora'
+        validoAte:
+          $ref: '#/components/schemas/DataHora'
+          description: Ausente na versão vigente. Período [validoDe, validoAte).
+        alteradoPor:
+          type: string
+        motivo:
+          type: string
+    PaginaVersoes:
+      type: object
+      additionalProperties: false
+      required: [objetoId, versoes, paginacao]
+      properties:
+        objetoId:
+          $ref: '#/components/schemas/ObjetoId'
+        versoes:
+          type: array
+          description: Ordem decrescente de versão.
+          items:
+            $ref: '#/components/schemas/ResumoVersao'
+        paginacao:
+          $ref: '#/components/schemas/Paginacao'
+    Versao:
+      type: object
+      additionalProperties: false
+      required: [versao, validoDe, alteradoPor, motivo, feature]
+      properties:
+        versao:
+          type: integer
+          minimum: 1
+        validoDe:
+          $ref: '#/components/schemas/DataHora'
+        validoAte:
+          $ref: '#/components/schemas/DataHora'
+        alteradoPor:
+          type: string
+        motivo:
+          type: string
+        feature:
+          $ref: '#/components/schemas/Feature'
+    Erro:
+      type: object
+      additionalProperties: false
+      required: [codigo, mensagem]
+      properties:
+        codigo:
+          type: string
+          enum:
+            - PARAMETRO_INVALIDO
+            - IDENTIFICADOR_INVALIDO
+            - NAO_AUTENTICADO
+            - SEM_PERMISSAO
+            - OBJETO_NAO_ENCONTRADO
+            - VERSAO_NAO_ENCONTRADA
+            - DEPENDENCIA_INDISPONIVEL
+            - HISTORICO_INDISPONIVEL
+            - DADOS_INVALIDOS
+            - ERRO_INTERNO
+            - ROTA_NAO_ENCONTRADA
+            - METODO_NAO_PERMITIDO
+        mensagem:
+          type: string
+          description: Mensagem em português, sem stack trace, token ou dado de conexão.
+        erros:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [local, mensagem]
+            properties:
+              local:
+                type: string
+                description: Nome do parâmetro de consulta ou de caminho.
+              mensagem:
+                type: string
+  examples:
+    ListaVazia:
+      summary: Consulta válida fora da Área de Interesse
+      value:
+        type: FeatureCollection
+        features: []
+        paginacao: {limite: 20, deslocamento: 0, total: 0}
+    BboxInvalida:
+      summary: Mínimos maiores que os máximos
+      value:
+        codigo: PARAMETRO_INVALIDO
+        mensagem: Confira os parâmetros da consulta.
+        erros:
+          - local: bbox
+            mensagem: Os mínimos devem ser menores que os máximos.
+    FiltroIncompativel:
+      summary: categoriaUso sem tipo=Edificacao
+      value:
+        codigo: PARAMETRO_INVALIDO
+        mensagem: Confira os parâmetros da consulta.
+        erros:
+          - local: categoriaUso
+            mensagem: Este filtro exige tipo=Edificacao.
+    ParametroRepetido:
+      summary: Parâmetro informado duas vezes
+      value:
+        codigo: PARAMETRO_INVALIDO
+        mensagem: Confira os parâmetros da consulta.
+        erros:
+          - local: tipo
+            mensagem: Informe o parâmetro uma única vez.
+    IdentificadorInvalido:
+      summary: Número do mapa no lugar do IRI
+      value:
+        codigo: IDENTIFICADOR_INVALIDO
+        mensagem: Informe o IRI completo de um objeto consultável.
+        erros:
+          - local: objetoId
+            mensagem: Use urn:upm:campus-hig:<tipo>:<nome>.
+    DependenciaIndisponivel:
+      summary: O repositório de leitura do G2 não respondeu
+      value:
+        codigo: DEPENDENCIA_INDISPONIVEL
+        mensagem: O repositório de leitura não está disponível.
+    ListaPontos:
+      summary: Achados e Perdidos na bbox da §6.1 (fixture do G1)
+      value:
+        type: FeatureCollection
+        features:
+        - type: Feature
+          id: urn:upm:campus-hig:poi:achados-e-perdidos
+          geometry:
+            type: Point
+            coordinates: [-46.65173371, -23.54774259]
+          properties:
+            tipo: PontoDeInteresse
+            nome: Achados e Perdidos
+            categoria: achados-e-perdidos
+            edificacaoRef: urn:upm:campus-hig:edificacao:35
+            metadados:
+              versao: 1
+              fonte: Mapa Campus Higienópolis 2024 (geometria esquemática)
+        paginacao:
+          limite: 20
+          deslocamento: 0
+          total: 1
+    Edificacao41:
+      summary: Retrato corrente do 41 (versão 2 do histórico publicado pelo G1)
+      value:
+        type: Feature
+        id: urn:upm:campus-hig:edificacao:41
+        geometry:
+          type: Polygon
+          coordinates:
+          - [[-46.65130551, -23.54771427], [-46.65130835, -23.5479418], [-46.65106155, -23.54794442], [-46.65105871, -23.54771689], [-46.65130551, -23.54771427]]
+        properties:
+          tipo: Edificacao
+          numeroMapa: 41
+          nome: Edifício João Calvino
+          homenageado: Ed. João Calvino
+          localizacao: interna
+          categoriaUso: administrativo
+          unidadesOcupantes:
+          - Reitoria e Pró-Reitorias
+          endereco:
+            logradouro: Rua da Consolação
+            numero: '896'
+            municipio: São Paulo
+            uf: SP
+          situacao: ativo
+          pavimentos:
+          - id: urn:upm:campus-hig:pavimento:41-0
+            numero: 0
+            nome: Térreo
+            geometria:
+              type: Polygon
+              coordinates:
+              - [[-46.65130551, -23.54771427], [-46.65130835, -23.5479418], [-46.65106155, -23.54794442], [-46.65105871, -23.54771689], [-46.65130551, -23.54771427]]
+          - id: urn:upm:campus-hig:pavimento:41-8
+            numero: 8
+            nome: 8º pavimento
+            geometria:
+              type: Polygon
+              coordinates:
+              - [[-46.65130551, -23.54771427], [-46.65130835, -23.5479418], [-46.65106155, -23.54794442], [-46.65105871, -23.54771689], [-46.65130551, -23.54771427]]
+            unidadesOcupantes:
+            - Coordenadoria Geral de Pós-Graduação Stricto Sensu (PRPG)
+          metadados:
+            versao: 2
+            atualizadoEm: '2026-11-25T10:00:00-03:00'
+            alteradoPor: gestor.suinf
+            fonte: Mapa Campus Higienópolis 2024 (geometria esquemática)
+    Versoes41:
+      summary: Histórico do 41, derivado de examples/valid/historico-edificacao-41.json do G1
+      value:
+        objetoId: urn:upm:campus-hig:edificacao:41
+        versoes:
+        - versao: 2
+          validoDe: '2026-11-25T10:00:00-03:00'
+          alteradoPor: gestor.suinf
+          motivo: Registro da Coordenadoria Geral de Pós-Graduação no 8º pavimento
+        - versao: 1
+          validoDe: '2024-03-01T09:00:00-03:00'
+          validoAte: '2026-11-25T10:00:00-03:00'
+          alteradoPor: gestor.suinf
+          motivo: Carga inicial a partir do mapa do campus 2024
+        paginacao:
+          limite: 20
+          deslocamento: 0
+          total: 2
+    Versao41v1:
+      summary: Versão 1 do 41, derivada do histórico de exemplo do G1
+      value:
+        versao: 1
+        validoDe: '2024-03-01T09:00:00-03:00'
+        validoAte: '2026-11-25T10:00:00-03:00'
+        alteradoPor: gestor.suinf
+        motivo: Carga inicial a partir do mapa do campus 2024
+        feature:
+          type: Feature
+          id: urn:upm:campus-hig:edificacao:41
+          geometry:
+            type: Polygon
+            coordinates:
+            - [[-46.65130551, -23.54771427], [-46.65130835, -23.5479418], [-46.65106155, -23.54794442], [-46.65105871, -23.54771689], [-46.65130551, -23.54771427]]
+          properties:
+            tipo: Edificacao
+            numeroMapa: 41
+            nome: Edifício João Calvino
+            homenageado: Ed. João Calvino
+            localizacao: interna
+            categoriaUso: administrativo
+            unidadesOcupantes:
+            - Reitoria e Pró-Reitorias
+            endereco:
+              logradouro: Rua da Consolação
+              numero: '896'
+              municipio: São Paulo
+              uf: SP
+            situacao: ativo
+            pavimentos:
+            - id: urn:upm:campus-hig:pavimento:41-0
+              numero: 0
+              nome: Térreo
+              geometria:
+                type: Polygon
+                coordinates:
+                - [[-46.65130551, -23.54771427], [-46.65130835, -23.5479418], [-46.65106155, -23.54794442], [-46.65105871, -23.54771689], [-46.65130551, -23.54771427]]
+            - id: urn:upm:campus-hig:pavimento:41-8
+              numero: 8
+              nome: 8º pavimento
+              geometria:
+                type: Polygon
+                coordinates:
+                - [[-46.65130551, -23.54771427], [-46.65130835, -23.5479418], [-46.65106155, -23.54794442], [-46.65105871, -23.54771689], [-46.65130551, -23.54771427]]
+            metadados:
+              versao: 1
+              atualizadoEm: '2024-03-01T09:00:00-03:00'
+              alteradoPor: gestor.suinf
+              fonte: Mapa Campus Higienópolis 2024 (geometria esquemática)
