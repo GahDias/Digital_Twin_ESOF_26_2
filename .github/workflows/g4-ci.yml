@@ -1,0 +1,30 @@
+name: g4-catalogo
+on:
+  pull_request:
+    paths: ["campus_catalog/**", "openapi/catalogo.openapi.yaml", "tests_g4/**", "requirements-g4.txt", "schemas/vocab/**", "examples/valid/**", ".github/workflows/g4-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["campus_catalog/**", "openapi/catalogo.openapi.yaml", "tests_g4/**", "requirements-g4.txt", "schemas/vocab/**", "examples/valid/**", ".github/workflows/g4-ci.yml"]
+jobs:
+  qualidade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-g4.txt ruff mypy types-PyYAML
+      - name: Lint e tipos
+        run: ruff check campus_catalog tests_g4 && mypy campus_catalog --ignore-missing-imports
+      - name: Contrato OpenAPI, cenários CT-01..CT-17 e Pact G5→G4, com cobertura >= 85%
+        run: python -m pytest -q tests_g4 --cov=campus_catalog --cov-fail-under=85
+  mock:
+    runs-on: ubuntu-latest
+    needs: qualidade
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mock Prism responde com os exemplos do contrato
+        run: |
+          docker compose -f docker-compose.g4.yml up -d g4-mock
+          for i in $(seq 1 30); do curl -fs -H 'Authorization: Bearer demo' 'localhost:4014/v1/objetos?tipo=PontoDeInteresse' > /dev/null && break; sleep 1; done
+          curl -fs -H 'Authorization: Bearer demo' -H 'Prefer: example=listaPontos' 'localhost:4014/v1/objetos?tipo=PontoDeInteresse' | grep -q achados-e-perdidos
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer demo' -H 'Prefer: code=400, example=bboxInvalida' 'localhost:4014/v1/objetos?bbox=-46.650,-23.546,-46.653,-23.549')" = 400
