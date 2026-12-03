@@ -140,6 +140,10 @@ def test_filtros_invalidos_retornam_400(api, consulta, local):
     ("limite=0", "limite"),
     ("limite=101", "limite"),
     ("deslocamento=-1", "deslocamento"),
+    ("limite=" + "9" * 5000, "limite"),
+    ("deslocamento=" + "9" * 5000, "deslocamento"),
+    ("tipo=Edificacao&numeroMapa=" + "9" * 5000, "numeroMapa"),
+    ("centro=-46.65,-23.54&raio=" + "9" * 5000, "raio"),
 ])
 def test_parametros_espaciais_e_de_paginacao_invalidos_retornam_400(api, consulta, local):
     assert local in locais(buscar(api, consulta, 400))
@@ -312,6 +316,58 @@ def test_falha_inesperada_e_500_sem_detalhes_internos():
         erro = verificar_resposta(resposta, BUSCA, 500)
         assert erro == {"codigo": "ERRO_INTERNO", "mensagem": "Falha interna não prevista."}
         assert "segredo" not in resposta.text and "Traceback" not in resposta.text
+
+
+def test_erro_500_tem_correlacao_e_cors_para_o_g5():
+    with criar_cliente(RepositorioFalho(RuntimeError("inesperado"))) as api:
+        resposta = api.get(BUSCA, headers={**LEITOR, "Origin": ORIGEM_G5, "X-Request-Id": "req-500"})
+        assert resposta.status_code == 500
+        assert resposta.headers["X-Request-Id"] == "req-500"
+        assert resposta.headers["access-control-allow-origin"] == ORIGEM_G5
+        assert "x-request-id" in resposta.headers["access-control-expose-headers"].lower()
+
+
+@pytest.mark.parametrize("geometria", [
+    {"type": "Point"},
+    {"type": "Point", "coordinates": []},
+    {"type": "Point", "coordinates": [float("nan"), 7394900.0]},
+    {"type": "Polygon", "coordinates": [[[0, 0], [1, 1]]]},
+    None,
+])
+@pytest.mark.parametrize("consulta", ["bbox=-47,-24,-46,-23", "centro=-46.65,-23.54&raio=100"])
+def test_geometria_malformada_com_filtro_espacial_e_503(geometria, consulta):
+    quebrado = ponto("urn:upm:campus-hig:poi:quebrado", -46.65, -23.54)
+    quebrado["geometria"] = geometria
+    with criar_cliente(repositorio_com(quebrado)) as api:
+        resposta = api.get(f"{BUSCA}?{consulta}", headers=LEITOR)
+        assert verificar_resposta(resposta, BUSCA, 503)["codigo"] == "DADOS_INVALIDOS"
+
+
+def _sem_nome(objeto):
+    del objeto["nome"]
+
+
+def _como_linha(objeto):
+    x, y = objeto["geometria"]["coordinates"]
+    objeto["geometria"] = {"type": "LineString", "coordinates": [[x, y], [x + 10, y + 10]]}
+
+
+def _categoria_fora(objeto):
+    objeto["categoria"] = "estacionamento"
+
+
+def _atributo_extra(objeto):
+    objeto["apelido"] = "não previsto"
+
+
+@pytest.mark.parametrize("alterar", [_sem_nome, _como_linha, _categoria_fora, _atributo_extra])
+def test_feature_fora_do_contrato_nao_sai_com_200(alterar):
+    objeto = ponto("urn:upm:campus-hig:poi:fora", -46.65, -23.54)
+    alterar(objeto)
+    with criar_cliente(repositorio_com(objeto)) as api:
+        assert verificar_resposta(api.get(BUSCA, headers=LEITOR), BUSCA, 503)["codigo"] == "DADOS_INVALIDOS"
+        resposta = api.get("/v1/objetos/urn:upm:campus-hig:poi:fora", headers=LEITOR)
+        assert verificar_resposta(resposta, OBJETO, 503)["codigo"] == "DADOS_INVALIDOS"
 
 
 # CT-16

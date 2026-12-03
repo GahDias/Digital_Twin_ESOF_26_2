@@ -22,10 +22,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.base import BaseHTTPMiddleware
 
+from campus_catalog.erros import DadosInvalidos, DependenciaIndisponivel, HistoricoIndisponivel
 from campus_catalog.filtros import ErroConsulta, interpretar_busca, interpretar_paginacao, interpretar_sem_parametros
-from campus_catalog.projecao import DadosInvalidos, para_feature
-from campus_catalog.repositorio import DependenciaIndisponivel, HistoricoIndisponivel, RepositorioLeitura, carregar_padrao
+from campus_catalog.projecao import para_feature
+from campus_catalog.repositorio import RepositorioLeitura, carregar_padrao
 
 RAIZ = Path(__file__).resolve().parents[1]
 CONTRATO = RAIZ / "openapi" / "catalogo.openapi.yaml"
@@ -108,6 +110,24 @@ def criar_app(
     app = FastAPI(title=contrato["info"]["title"], version=contrato["info"]["version"])
     app.openapi = lambda: contrato  # type: ignore[method-assign]
 
+    async def correlacionar(request: Request, call_next):
+        """Correlaciona a requisição e converte falhas inesperadas em 500 aqui dentro da pilha.
+
+        O tratador global de exceções do Starlette fica fora dos middlewares. Um 500
+        produzido ali sairia sem X-Request-Id e sem CORS, e o G5 não conseguiria ler o erro.
+        """
+        recebido = request.headers.get("x-request-id", "")
+        request.state.requisicao = recebido if PADRAO_REQUISICAO.fullmatch(recebido) else str(uuid.uuid4())
+        try:
+            resposta = await call_next(request)
+        except Exception as exc:
+            _registrar("erro_interno", request, erro=type(exc).__name__)
+            resposta = JSONResponse({"codigo": "ERRO_INTERNO", "mensagem": "Falha interna não prevista."}, 500)
+        resposta.headers["X-Request-Id"] = request.state.requisicao
+        return resposta
+
+    # O último middleware adicionado é o mais externo: o CORS envolve também os erros 500.
+    app.add_middleware(BaseHTTPMiddleware, dispatch=correlacionar)
     if origens:
         app.add_middleware(
             CORSMiddleware,
@@ -116,14 +136,6 @@ def criar_app(
             allow_headers=["Authorization", "X-Request-Id"],
             expose_headers=["X-Request-Id"],
         )
-
-    @app.middleware("http")
-    async def correlacionar(request: Request, call_next):
-        recebido = request.headers.get("x-request-id", "")
-        request.state.requisicao = recebido if PADRAO_REQUISICAO.fullmatch(recebido) else str(uuid.uuid4())
-        resposta = await call_next(request)
-        resposta.headers["X-Request-Id"] = request.state.requisicao
-        return resposta
 
     @app.exception_handler(ErroCatalogo)
     async def tratar_erro(request: Request, exc: ErroCatalogo):
@@ -140,11 +152,6 @@ def criar_app(
             return JSONResponse({"codigo": "METODO_NAO_PERMITIDO", "mensagem": "Use GET."}, 405, headers={"Allow": "GET"})
         return JSONResponse({"codigo": "ROTA_NAO_ENCONTRADA", "mensagem": "Rota não encontrada."}, exc.status_code)
 
-    @app.exception_handler(Exception)
-    async def tratar_inesperado(request: Request, exc: Exception):
-        _registrar("erro_interno", request, erro=type(exc).__name__)
-        return JSONResponse({"codigo": "ERRO_INTERNO", "mensagem": "Falha interna não prevista."}, 500)
-
     def autenticar(authorization: Annotated[str | None, Header()] = None) -> Identidade:
         partes = (authorization or "").split()
         if len(partes) != 2 or partes[0].lower() != "bearer" or partes[1] not in contas:
@@ -156,10 +163,16 @@ def criar_app(
 
     Autenticado = Annotated[Identidade, Depends(autenticar)]
 
+    def dados_invalidos(request: Request, exc: DadosInvalidos) -> ErroCatalogo:
+        _registrar("dados_invalidos", request, erro=str(exc))
+        return ErroCatalogo(503, "DADOS_INVALIDOS", "O repositório devolveu dados que não podem ser representados.")
+
     def consultar(request: Request, operacao, *args):
         """Chama o adaptador e traduz falhas em 503, sem nunca devolver sucesso vazio."""
         try:
             return operacao(*args)
+        except DadosInvalidos as exc:
+            raise dados_invalidos(request, exc) from None
         except HistoricoIndisponivel:
             _registrar("historico_indisponivel", request)
             raise ErroCatalogo(503, "HISTORICO_INDISPONIVEL", "O histórico deste objeto não está disponível.") from None
@@ -171,8 +184,7 @@ def criar_app(
         try:
             return funcao(*args)
         except DadosInvalidos as exc:
-            _registrar("dados_invalidos", request, erro=str(exc))
-            raise ErroCatalogo(503, "DADOS_INVALIDOS", "O repositório devolveu dados que não podem ser representados.") from None
+            raise dados_invalidos(request, exc) from None
 
     def ler_parametros(funcao, request: Request):
         try:

@@ -115,7 +115,11 @@ def _inteiro(valor: str, local: str, minimo: int, maximo: int | None, c: _Coleto
     if not re.fullmatch(PADRAO_INTEIRO, valor):
         c.erro(local, "Informe um número inteiro.")
         return None
-    numero = int(valor)
+    try:
+        numero = int(valor)
+    except ValueError:  # acima do limite de dígitos de int() no Python 3.11+
+        c.erro(local, "Informe um número inteiro dentro dos limites do parâmetro.")
+        return None
     if numero < minimo or (maximo is not None and numero > maximo):
         faixa = f"entre {minimo} e {maximo}" if maximo is not None else f"maior ou igual a {minimo}"
         c.erro(local, f"Informe um valor {faixa}.")

@@ -18,20 +18,15 @@ from pathlib import Path
 from typing import Protocol
 
 from campus_catalog import espacial
+from campus_catalog.erros import DependenciaIndisponivel, HistoricoIndisponivel
 from campus_catalog.filtros import Filtros
 from campus_catalog.texto import corresponde
+
+__all__ = ["DependenciaIndisponivel", "HistoricoIndisponivel", "Pagina", "RepositorioEmMemoria", "RepositorioLeitura", "carregar_padrao"]
 
 RAIZ = Path(__file__).resolve().parents[1]
 FIXTURE = RAIZ / "examples" / "valid" / "modelo-campus-higienopolis.json"
 HISTORICOS = (RAIZ / "examples" / "valid" / "historico-edificacao-41.json",)
-
-
-class DependenciaIndisponivel(Exception):
-    """O adaptador de leitura falhou ou não respondeu dentro do prazo."""
-
-
-class HistoricoIndisponivel(Exception):
-    """O adaptador não tem o histórico do objeto, por falha ou por falta de capacidade."""
 
 
 @dataclass(frozen=True)

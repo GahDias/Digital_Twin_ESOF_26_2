@@ -101,3 +101,15 @@ def test_projecao_preserva_ausencia_de_metadados():
     objeto = ponto_utm("urn:upm:campus-hig:poi:sem-metadados", 331400, 7394900)
     assert "metadados" not in para_feature(objeto)["properties"]
     assert json.dumps(para_feature(objeto))  # serializável
+
+
+@pytest.mark.parametrize("geometria", [
+    {"type": "Point"}, {"type": "Point", "coordinates": []}, {"type": "Ponto", "coordinates": [0, 0]},
+    {"type": "Point", "coordinates": [float("inf"), 0]}, None,
+])
+def test_predicados_espaciais_sinalizam_geometria_malformada(geometria):
+    objeto = {"id": "urn:upm:campus-hig:poi:x", "geometria": geometria}
+    with pytest.raises(DadosInvalidos):
+        intersecta_bbox(objeto, (-47, -24, -46, -23))
+    with pytest.raises(DadosInvalidos):
+        dentro_do_raio(objeto, CENTRO, 100)

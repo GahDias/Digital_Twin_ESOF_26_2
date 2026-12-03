@@ -94,6 +94,11 @@ def test_bbox_valida():
     ([("limite", "dez")], "limite"),
     ([("deslocamento", "-1")], "deslocamento"),
     ([("deslocamento", "1.5")], "deslocamento"),
+    # inteiros acima do limite de dígitos de int() (Python 3.11+)
+    ([("limite", "9" * 5000)], "limite"),
+    ([("deslocamento", "9" * 5000)], "deslocamento"),
+    ([("tipo", "Edificacao"), ("numeroMapa", "9" * 5000)], "numeroMapa"),
+    ([("bbox", ",".join(["9" * 5000] * 4))], "bbox"),
 ])
 def test_parametros_invalidos_sao_recusados(pares, local):
     assert local in locais(pares)

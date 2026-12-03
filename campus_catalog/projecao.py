@@ -4,21 +4,39 @@ Usa a exportação do G1 (`campus_domain.para_geojson`), que remove `crs` e
 converte também as geometrias dos Pavimentos. Em seguida orienta os anéis
 como pede a RFC 7946: exterior anti-horário, interiores horários. Os anéis das
 fixtures do G1 estão em sentido horário. O retrato canônico recebido não é
-modificado.
+modificado. A Feature resultante é validada contra o schema `Feature` do
+contrato do G4. Se não conformar, levanta DadosInvalidos e a resposta é 503,
+nunca um 200 fora do contrato.
 """
 
 from __future__ import annotations
 
 import copy
 import math
+from pathlib import Path
 
+import yaml
+from jsonschema import Draft202012Validator
+from referencing import Registry
+from referencing.jsonschema import DRAFT202012
+
+from campus_catalog.erros import DadosInvalidos
 from campus_domain import para_geojson
 
+__all__ = ["DadosInvalidos", "orientar", "para_feature"]
+
 TIPOS = ("Edificacao", "Via", "PontoDeInteresse", "AreaVerde")
+CONTRATO = Path(__file__).resolve().parents[1] / "openapi" / "catalogo.openapi.yaml"
 
 
-class DadosInvalidos(Exception):
-    """O adaptador devolveu um objeto que não pode ser representado corretamente."""
+def _validador_de_feature() -> Draft202012Validator:
+    uri = "urn:g4:catalogo"
+    contrato = yaml.safe_load(CONTRATO.read_text("utf-8"))
+    registro = Registry().with_resource(uri, DRAFT202012.create_resource(contrato))
+    return Draft202012Validator({"$ref": f"{uri}#/components/schemas/Feature"}, registry=registro)
+
+
+_VALIDADOR = _validador_de_feature()
 
 
 def _area_assinada(anel: list) -> float:
@@ -52,6 +70,9 @@ def _verificar(feature: dict) -> None:
     for g in geometrias:
         if not isinstance(g, dict) or not _coordenadas_finitas(g.get("coordinates")):
             raise DadosInvalidos(f"geometria não representável em {feature.get('id')}")
+    erro = next(_VALIDADOR.iter_errors(feature), None)
+    if erro is not None:
+        raise DadosInvalidos(f"feature fora do contrato em {feature.get('id')}: {erro.json_path}")
 
 
 def para_feature(objeto: dict) -> dict:

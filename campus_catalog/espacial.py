@@ -10,11 +10,14 @@ WGS 84 na ordem longitude, latitude.
 
 from __future__ import annotations
 
+import numpy as np
 import shapely
 from pyproj import Transformer
 from shapely import box
 from shapely.geometry import Point, shape
 from shapely.geometry.base import BaseGeometry
+
+from campus_catalog.erros import DadosInvalidos
 
 CRS_CANONICO = "EPSG:31983"
 _WGS_PARA_UTM = Transformer.from_crs("EPSG:4326", CRS_CANONICO, always_xy=True)
@@ -26,7 +29,15 @@ TOLERANCIA_METROS = 1e-6
 
 
 def geometria_canonica(objeto: dict) -> BaseGeometry:
-    return shape(objeto["geometria"])
+    """Lê a geometria canônica; ausente, malformada, vazia ou não finita vira DadosInvalidos."""
+    try:
+        geometria = shape(objeto["geometria"])
+        coordenadas = shapely.get_coordinates(geometria)
+    except Exception as exc:
+        raise DadosInvalidos(f"geometria malformada em {objeto.get('id') if isinstance(objeto, dict) else None}") from exc
+    if geometria.is_empty or not np.isfinite(coordenadas).all():
+        raise DadosInvalidos(f"geometria vazia ou não finita em {objeto.get('id')}")
+    return geometria
 
 
 def para_wgs84(geometria: BaseGeometry) -> BaseGeometry:

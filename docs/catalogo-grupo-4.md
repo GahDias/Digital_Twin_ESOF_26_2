@@ -103,6 +103,8 @@ Quando um vocabulário do G1 mudar, `test_enumeracoes_sao_os_vocabularios_do_g1`
   - devolver o total filtrado do mesmo retrato de leitura;
   - levantar `DependenciaIndisponivel` em caso de falha ou timeout;
   - levantar `HistoricoIndisponivel` quando não tiver o histórico.
+
+  As exceções ficam em `campus_catalog/erros.py`. Dados que o catálogo não consegue representar, como geometria malformada ou Feature fora do schema do contrato, viram `503 DADOS_INVALIDOS`, e não um `500` ou um `200` fora do contrato.
 - **G3:** o catálogo não lê o banco da ingestão. Uma aprovação aparece no catálogo quando o objeto é persistido no repositório do G2. Por isso o primeiro recorte não depende de eventos (A-04).
 - **G5:** use o mock em `:4014` e, depois, a API em `:8004`. O pacto de exemplo em `tests_g4/test_pact.py` descreve o que o cliente consome. O G5 pode passar a manter esse lado consumidor.
 
