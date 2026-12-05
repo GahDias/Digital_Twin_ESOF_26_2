@@ -1,0 +1,50 @@
+{# Integração Grupo 4: catálogo e busca (GET /v1/objetos) #}
+<div id="offlineNotice" class="alert alert-warning small d-none py-2" role="status">
+  <i class="bi bi-wifi-off"></i>
+  <strong>Catálogo (G4) indisponível.</strong> Exibindo os dados de exemplo do campus.
+  <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="btnRetry">Tentar de novo</button>
+</div>
+
+<label for="searchInput" class="form-label fw-semibold">Buscar no catálogo</label>
+<div class="input-group mb-1">
+  <span class="input-group-text"><i class="bi bi-search"></i></span>
+  <input type="search" class="form-control" id="searchInput" placeholder="Nome, homenageado, unidade ou rua" autocomplete="off" minlength="2" maxlength="200">
+</div>
+<div class="form-text mb-3">Ignora maiúsculas e acentos. Todos os termos precisam aparecer.</div>
+
+<div class="fw-semibold mb-2">Camadas</div>
+<div class="d-flex flex-wrap gap-2 mb-3" id="categoryFilters">
+  {% for t in types %}
+    <input type="checkbox" class="btn-check cat-filter" id="cat-{{ t.key }}" value="{{ t.key }}" checked autocomplete="off">
+    <label class="btn btn-sm cat-chip" for="cat-{{ t.key }}" style="--chip: {{ t.color }}">
+      <i class="bi {{ t.icon }}"></i> {{ t.label }}
+      <span class="chip-count" data-count-for="{{ t.key }}">0</span>
+    </label>
+  {% endfor %}
+</div>
+
+<div class="row g-2 mb-3">
+  <div class="col-6">
+    <label for="filterUso" class="form-label small mb-1">Uso da edificação</label>
+    <select class="form-select form-select-sm" id="filterUso">
+      <option value="">Todos</option>
+      {% for t in vocab.categoriaUso %}<option value="{{ t.codigo }}">{{ t.rotulo }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="col-6">
+    <label for="filterSituacao" class="form-label small mb-1">Situação</label>
+    <select class="form-select form-select-sm" id="filterSituacao">
+      <option value="">Todas</option>
+      {% for t in vocab.situacao %}<option value="{{ t.codigo }}">{{ t.rotulo }}</option>{% endfor %}
+    </select>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <span class="fw-semibold">Resultados</span>
+  <span class="badge text-bg-secondary" id="resultCount">0</span>
+</div>
+<div class="list-group" id="objectList"></div>
+<p class="text-muted small mt-3 mb-0 d-none" id="emptyState">
+  Nenhum objeto encontrado. Ajuste a busca, os filtros ou ative mais camadas.
+</p>

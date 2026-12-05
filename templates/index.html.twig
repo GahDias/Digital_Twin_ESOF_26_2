@@ -1,0 +1,82 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+<div class="app d-flex">
+
+  {# ===== Barra lateral (vira offcanvas em telas < lg) ===== #}
+  <aside id="sidebar" class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" aria-label="Painel do Gêmeo Digital">
+    <div class="offcanvas-body">
+      {% include 'partials/_brand.html.twig' %}
+
+      <ul class="nav nav-pills nav-fill sidebar-tabs px-3 pt-3" id="sidebarTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-explore" data-bs-toggle="pill" data-bs-target="#pane-explore" type="button" role="tab">
+            <i class="bi bi-search"></i> Explorar
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-register" data-bs-toggle="pill" data-bs-target="#pane-register" type="button" role="tab">
+            <i class="bi bi-plus-circle"></i> Cadastrar
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-log" data-bs-toggle="pill" data-bs-target="#pane-log" type="button" role="tab">
+            <i class="bi bi-terminal"></i> Eventos
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content flex-grow-1 overflow-auto">
+        <div class="tab-pane fade show active p-3" id="pane-explore" role="tabpanel">
+          {% include 'partials/_tab_explore.html.twig' %}
+        </div>
+        <div class="tab-pane fade p-3" id="pane-register" role="tabpanel">
+          {% include 'partials/_tab_register.html.twig' %}
+        </div>
+        <div class="tab-pane fade p-3" id="pane-log" role="tabpanel">
+          {% include 'partials/_tab_log.html.twig' %}
+        </div>
+      </div>
+
+      <footer class="sidebar-footer px-3 py-2">
+        PPGCA Mackenzie · Grupo 5 · Contrato v1.0.0
+      </footer>
+    </div>
+  </aside>
+
+  {# ===== Mapa ===== #}
+  <main class="map-wrap position-relative flex-grow-1">
+    <div id="map" aria-label="Mapa do campus"></div>
+
+    <button class="btn btn-mack map-toggle d-lg-none shadow" type="button"
+            data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar">
+      <i class="bi bi-list"></i> Painel
+    </button>
+
+    <div class="map-legend shadow-sm" aria-label="Legenda">
+      {% for t in types %}
+        <div class="d-flex align-items-center gap-2">
+          <span class="legend-dot legend-{{ t.key }}" style="--c: {{ t.color }}"></span>{{ t.singular }}
+        </div>
+      {% endfor %}
+    </div>
+  </main>
+</div>
+
+{# ===== Toast de feedback ===== #}
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div id="appToast" class="toast align-items-center border-0" role="status" aria-live="polite" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body" id="appToastBody"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+  window.APP_CONFIG = {{ app_config|raw }};
+</script>
+<script src="/assets/js/app.js"></script>
+{% endblock %}

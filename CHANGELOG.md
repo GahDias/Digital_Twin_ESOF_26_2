@@ -19,3 +19,9 @@ Ajustes pedidos na apresentação de 24/11/2026 e requisitos complementares do p
 - JSON Schema 2020-12, XSD do perfil (ADE), @context JSON-LD, vocabulários.
 - 13 exemplos válidos e 15 inválidos derivados do mapa do Campus Higienópolis.
 - Biblioteca campus_domain e pipeline de CI.
+
+## [Integração G5] — 2026-12-05
+- `Dockerfile` separado por serviço (G5 web, `Dockerfile.g1`, `Dockerfile.g3`); antes dois Dockerfiles estavam concatenados e o G1 subia como PHP.
+- `docker-compose.yml`: portas corrigidas, serviço real do G3, tokens e URLs do web, ordem de dependências.
+- `requirements-g3/g4.txt`: `httpx2` → `httpx`; limites mínimos de fastapi/uvicorn relaxados.
+- G5 consome G4 (catálogo), G3 (cadastro) e G1 (vocabulários) por proxy PHP; quatro tipos do contrato; dados de exemplo só como reserva.

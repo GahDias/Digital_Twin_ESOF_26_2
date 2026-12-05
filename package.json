@@ -1,0 +1,16 @@
+{
+  "name": "gemeo-digital-campus",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dependências front-end (Bootstrap, Leaflet, Leaflet Draw)",
+  "scripts": {
+    "postinstall": "node scripts/copy-assets.js",
+    "assets": "node scripts/copy-assets.js"
+  },
+  "dependencies": {
+    "bootstrap": "^5.3.3",
+    "bootstrap-icons": "^1.11.3",
+    "leaflet": "^1.9.4",
+    "leaflet-draw": "^1.0.4"
+  }
+}

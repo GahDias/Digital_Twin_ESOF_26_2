@@ -1,0 +1,14 @@
+# Serviço de Ingestão (G3)
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt requirements-g3.txt ./
+RUN pip install --no-cache-dir -r requirements-g3.txt
+COPY campus_domain/ campus_domain/
+COPY campus_ingestao/ campus_ingestao/
+COPY schemas/ schemas/
+COPY examples/ examples/
+COPY openapi/ openapi/
+EXPOSE 8003
+ENV INGESTAO_DB=/data/campus.sqlite3
+VOLUME /data
+CMD ["python", "-m", "uvicorn", "campus_ingestao.api:criar_app", "--factory", "--host", "0.0.0.0", "--port", "8003"]

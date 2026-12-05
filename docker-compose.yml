@@ -1,0 +1,132 @@
+# Gêmeo Digital — stack completa (G1, G2, G3, G4 + web)
+#
+# Subir tudo:            docker compose up -d --build
+# Só os mocks (RNF10):   docker compose up -d g1-mock g3-mock g4-mock
+# Só a aplicação real:   docker compose up -d --build web
+#
+# Portas no host:
+#   web              http://localhost:8080   (G5 — interface)
+#   g1-campus-domain http://localhost:8081   (G1 — interna 8001)
+#   g1-mock          http://localhost:4010
+#   g3-ingestao      http://localhost:8003
+#   g3-mock          http://localhost:4011
+#   g4-catalogo      http://localhost:8004
+#   g4-mock          http://localhost:4014
+#   g2-citydb        localhost:5432 (Postgres)
+#
+# O navegador só fala com o web (8080). O PHP encaminha /api/* para G1, G3 e G4
+# dentro da rede do Compose e injeta os tokens, que nunca chegam ao navegador.
+
+services:
+  # ---------------------------------------------------------------- G5 · WEB
+  web:
+    build: .
+    container_name: gemeo-digital
+    ports:
+      - "8080:8080"
+    environment:
+      G1_URL: http://g1-campus-domain:8001
+      G3_URL: http://g3-ingestao:8003
+      G4_URL: http://g4-catalogo:8004
+      G3_TOKEN: token-autor
+      G4_TOKEN: token-leitor
+    # Edite os arquivos no seu computador e recarregue o navegador (F5)
+    volumes:
+      - ./templates:/app/templates
+      - ./src:/app/src
+      - ./public/assets:/app/public/assets
+      - ./public/index.php:/app/public/index.php
+      - ./schemas/vocab:/app/schemas/vocab:ro
+    depends_on:
+      - g1-campus-domain
+      - g3-ingestao
+      - g4-catalogo
+
+  # ---------------------------------------------------------------- G1
+  g1-campus-domain:          # serviço real: vocabulários, schemas, fixtures, validação e conversões
+    build:
+      context: .
+      dockerfile: Dockerfile.g1
+    ports:
+      - "8081:8001"
+
+  g1-mock:                   # mock gerado do OpenAPI (RNF10)
+    image: stoplight/prism:5
+    command: mock -h 0.0.0.0 -p 4010 /api/openapi/campus-domain.openapi.json
+    volumes:
+      - ./openapi:/api/openapi:ro
+      - ./schemas:/api/schemas:ro
+    ports:
+      - "4010:4010"
+
+  # ---------------------------------------------------------------- G2
+  g2-citydb:
+    image: 3dcitydb/3dcitydb-pg:17-3.4-5.1.4
+    environment:
+      POSTGRES_DB: citydb
+      POSTGRES_USER: citydb
+      POSTGRES_PASSWORD: citydb
+      SRID: "31983"          # SIRGAS 2000 / UTM 23S — CRS canônico do contrato G1 (ADR-003)
+    ports:
+      - "5432:5432"
+    volumes:
+      - g2-citydb-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U citydb -d citydb"]
+      interval: 5s
+      retries: 20
+
+  # ---------------------------------------------------------------- G3 — Ingestão
+  # Os tokens abaixo são exemplos locais; o acordo de identidade entre os grupos está pendente (A-03).
+  g3-ingestao:               # serviço real
+    build:
+      context: .
+      dockerfile: Dockerfile.g3
+    environment:
+      INGESTAO_TOKENS: '{"token-autor":{"usuario":"autor.demo","perfil":"autor"},"token-revisor":{"usuario":"revisor.demo","perfil":"revisor"}}'
+      INGESTAO_ORIGENS: http://localhost:8080
+    volumes:
+      - g3-ingestao-data:/data
+    ports:
+      - "8003:8003"
+
+  g3-mock:
+    image: stoplight/prism:5
+    command: mock -h 0.0.0.0 -p 4010 /api/openapi/ingestao.openapi.yaml
+    volumes:
+      - ./openapi/ingestao.openapi.yaml:/api/openapi/ingestao.openapi.yaml:ro
+    ports:
+      - "4011:4010"          # interna 4010, externa 4011 para não colidir com g1-mock
+
+  # ---------------------------------------------------------------- G4 — Catalog & Search
+  g4-mock:                   # mock (RNF10)
+    image: stoplight/prism:5
+    command: mock -h 0.0.0.0 -p 4010 /api/openapi/catalogo.openapi.yaml
+    volumes:
+      - ./openapi/catalogo.openapi.yaml:/api/openapi/catalogo.openapi.yaml:ro
+    ports:
+      - "127.0.0.1:4014:4010"
+
+  g4-catalogo:               # serviço real
+    image: python:3.12-slim
+    working_dir: /app
+    command: >-
+      sh -c "pip install --no-cache-dir -q -r requirements-g4.txt &&
+      uvicorn campus_catalog.api:criar_app --factory --host 0.0.0.0 --port 8004"
+    environment:
+      CATALOGO_TOKENS: '{"token-leitor":{"usuario":"leitor.demo","perfil":"autor"}}'
+      CATALOGO_ORIGENS: http://localhost:8080
+    volumes:
+      - ./requirements.txt:/app/requirements.txt:ro
+      - ./requirements-g4.txt:/app/requirements-g4.txt:ro
+      - ./campus_domain:/app/campus_domain:ro
+      - ./campus_catalog:/app/campus_catalog:ro
+      - ./schemas:/app/schemas:ro
+      - ./examples:/app/examples:ro
+      - ./openapi:/app/openapi:ro
+    ports:
+      - "127.0.0.1:8004:8004"
+
+volumes:
+  g2-citydb-data:
+  g3-ingestao-data:

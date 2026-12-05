@@ -1,0 +1,99 @@
+{# Integração Grupo 3: ingestão (POST /v1/submissoes, operação CADASTRO) #}
+<div id="drawStatus" class="alert alert-secondary d-flex gap-2 align-items-start small" role="status">
+  <i class="bi bi-pencil-square fs-5"></i>
+  <div id="drawStatusText">
+    <strong>Passo 1:</strong> use as ferramentas no canto esquerdo do mapa para desenhar um <strong>polígono</strong> (edificação) ou um <strong>marcador</strong> (ponto de interesse).
+  </div>
+</div>
+
+<form id="ingestionForm" novalidate>
+  <p class="fw-semibold mb-2">Passo 2: dados da ontologia</p>
+
+  <div class="mb-3">
+    <label for="objTipo" class="form-label">Tipo de objeto</label>
+    <select class="form-select" id="objTipo" disabled>
+      <option value="Edificacao">Edificação</option>
+      <option value="PontoDeInteresse">Ponto de interesse</option>
+    </select>
+    <div class="form-text">Definido pela geometria desenhada. Vias e áreas verdes ainda não são aceitas pelo G3.</div>
+  </div>
+
+  <div class="mb-3">
+    <label for="objName" class="form-label">Nome</label>
+    <input type="text" class="form-control" id="objName" placeholder="Ex.: Prédio 33 - FCI" required>
+    <div class="invalid-feedback">Informe o nome do objeto.</div>
+  </div>
+
+  {# ---- Edificação ---- #}
+  <div data-for="Edificacao">
+    <div class="row g-2 mb-3">
+      <div class="col-5">
+        <label for="objNumeroMapa" class="form-label">Nº no mapa</label>
+        <input type="number" class="form-control" id="objNumeroMapa" min="1" max="999" step="1" placeholder="1 a 999">
+        <div class="invalid-feedback">Use um inteiro de 1 a 999.</div>
+      </div>
+      <div class="col-7">
+        <label for="objLocalizacao" class="form-label">Localização</label>
+        <select class="form-select" id="objLocalizacao">
+          <option value="interna">Interna ao perímetro</option>
+          <option value="externa">Externa ao perímetro</option>
+        </select>
+      </div>
+    </div>
+    <div class="mb-3">
+      <label for="objCategoriaUso" class="form-label">Categoria de uso</label>
+      <select class="form-select" id="objCategoriaUso">
+        {% for t in vocab.categoriaUso %}<option value="{{ t.codigo }}">{{ t.rotulo }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="mb-3">
+      <label for="objSituacao" class="form-label">Situação</label>
+      <select class="form-select" id="objSituacao">
+        {% for t in vocab.situacao %}<option value="{{ t.codigo }}"{% if t.codigo == 'ativo' %} selected{% endif %}>{{ t.rotulo }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="mb-3">
+      <label for="objHomenageado" class="form-label">Homenageado <span class="text-muted fw-normal">(opcional)</span></label>
+      <input type="text" class="form-control" id="objHomenageado" placeholder="Ex.: Ed. Paulo Breda Filho">
+    </div>
+  </div>
+
+  {# ---- Ponto de interesse ---- #}
+  <div data-for="PontoDeInteresse" class="d-none">
+    <div class="mb-3">
+      <label for="objCategoriaPoi" class="form-label">Categoria</label>
+      <select class="form-select" id="objCategoriaPoi">
+        {% for t in vocab.categoriaPontoDeInteresse %}<option value="{{ t.codigo }}">{{ t.rotulo }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="mb-3 d-none" id="portariaFields">
+      <label for="objNumeroPortaria" class="form-label">Nº da portaria</label>
+      <input type="number" class="form-control" id="objNumeroPortaria" min="1" step="1">
+      <div class="invalid-feedback">Informe o número da portaria.</div>
+      <div class="form-text">Portarias exigem endereço e ficam a no máximo 5 m do perímetro (INV-07, INV-13).</div>
+    </div>
+  </div>
+
+  {# ---- Endereço (externa ou portaria) ---- #}
+  <div id="enderecoFields" class="d-none">
+    <div class="row g-2 mb-3">
+      <div class="col-8">
+        <label for="objLogradouro" class="form-label">Logradouro</label>
+        <input type="text" class="form-control" id="objLogradouro" placeholder="Rua Itambé">
+        <div class="invalid-feedback">Obrigatório.</div>
+      </div>
+      <div class="col-4">
+        <label for="objNumeroEnd" class="form-label">Número</label>
+        <input type="text" class="form-control" id="objNumeroEnd" placeholder="185">
+        <div class="invalid-feedback">Obrigatório.</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="submitFeedback" class="d-none" role="alert"></div>
+
+  <button type="submit" class="btn btn-mack w-100" id="btnSubmit" disabled>
+    <i class="bi bi-cloud-upload"></i> <span id="btnSubmitText">Desenhe no mapa para habilitar</span>
+  </button>
+  <p class="form-text mt-2 mb-0">O G3 converte para EPSG:31983, valida as invariantes do G1 e deixa a proposta <strong>pendente de revisão</strong>.</p>
+</form>

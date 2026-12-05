@@ -1,0 +1,212 @@
+/* ===== Identidade Mackenzie (ajuste as variáveis se necessário) ===== */
+:root {
+  --mack-red: #C8102E;
+  --mack-red-dark: #9E0C24;
+  --mack-red-soft: #FBE9EC;
+  --mack-ink: #2B2B2E;
+  --mack-gray: #6B6B72;
+  --mack-line: #E4E4E8;
+  --mack-bg: #F6F6F8;
+  --sidebar-w: 400px;
+
+  --bs-primary: var(--mack-red);
+  --bs-primary-rgb: 200, 16, 46;
+  --bs-link-color: var(--mack-red);
+  --bs-link-hover-color: var(--mack-red-dark);
+  --bs-body-color: var(--mack-ink);
+  --bs-body-font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --bs-focus-ring-color: rgba(200, 16, 46, .25);
+}
+
+html, body { height: 100%; }
+body { overflow: hidden; background: var(--mack-bg); }
+.app { height: 100vh; height: 100dvh; }
+
+/* ===== Botão principal ===== */
+.btn-mack {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--mack-red);
+  --bs-btn-border-color: var(--mack-red);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--mack-red-dark);
+  --bs-btn-hover-border-color: var(--mack-red-dark);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--mack-red-dark);
+  --bs-btn-active-border-color: var(--mack-red-dark);
+  --bs-btn-disabled-bg: #9A9AA2;
+  --bs-btn-disabled-border-color: #9A9AA2;
+  --bs-btn-disabled-color: #fff;
+  font-weight: 600;
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--mack-red);
+  box-shadow: 0 0 0 .2rem var(--bs-focus-ring-color);
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+  --bs-offcanvas-width: min(92vw, var(--sidebar-w));
+  --bs-offcanvas-zindex: 2000;
+  background: #fff;
+}
+@media (min-width: 992px) {
+  .sidebar {
+    width: var(--sidebar-w);
+    flex-shrink: 0;
+    border-right: 1px solid var(--mack-line);
+    z-index: 1100;
+    box-shadow: 2px 0 12px rgba(0, 0, 0, .06);
+  }
+}
+.sidebar { height: 100%; min-height: 0; }
+.sidebar .offcanvas-body {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-height: 0;          /* sem isto o flex não deixa o conteúdo rolar */
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+}
+/* Só a área das abas rola; marca, abas e rodapé ficam fixos */
+.sidebar .tab-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.sidebar .brand, .sidebar .sidebar-tabs, .sidebar .sidebar-footer { flex-shrink: 0; }
+
+.brand {
+  background: var(--mack-red);
+  color: #fff;
+  padding: 1.1rem 1.25rem;
+  border-bottom: 4px solid var(--mack-red-dark);
+}
+.brand-icon { font-size: 2rem; line-height: 1; }
+.brand-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+.brand-sub { font-size: .82rem; opacity: .9; }
+
+.sidebar-tabs .nav-link {
+  color: var(--mack-gray);
+  font-weight: 600;
+  font-size: .9rem;
+  padding: .5rem .25rem;
+}
+.sidebar-tabs .nav-link.active { background: var(--mack-red); color: #fff; }
+.sidebar-tabs .nav-link:not(.active):hover { background: var(--mack-red-soft); color: var(--mack-red-dark); }
+
+.sidebar-footer {
+  font-size: .75rem;
+  color: var(--mack-gray);
+  border-top: 1px solid var(--mack-line);
+  background: var(--mack-bg);
+}
+
+/* ===== Chips de categoria ===== */
+.cat-chip {
+  --chip: var(--mack-red);
+  border: 1.5px solid var(--chip);
+  color: var(--chip);
+  background: #fff;
+  font-weight: 600;
+  border-radius: 999px;
+}
+.cat-chip .chip-count {
+  display: inline-block;
+  min-width: 1.4rem;
+  padding: 0 .35rem;
+  margin-left: .15rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .08);
+  font-size: .75rem;
+  text-align: center;
+}
+.btn-check:checked + .cat-chip { background: var(--chip); color: #fff; border-color: var(--chip); }
+.btn-check:checked + .cat-chip .chip-count { background: rgba(255, 255, 255, .25); }
+.btn-check:focus-visible + .cat-chip { box-shadow: 0 0 0 .2rem var(--bs-focus-ring-color); }
+
+/* ===== Lista de objetos ===== */
+#objectList .list-group-item {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  border-left: 4px solid var(--item-color, var(--mack-red));
+}
+#objectList .list-group-item:hover { background: var(--mack-red-soft); }
+.item-title { font-weight: 600; line-height: 1.2; }
+.item-meta { font-size: .78rem; color: var(--mack-gray); }
+.item-icon { color: var(--item-color); font-size: 1.25rem; }
+
+/* ===== Log ===== */
+.log-console {
+  background: #1F1F23;
+  color: #E8E8EC;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .76rem;
+  padding: .75rem;
+  border-radius: .5rem;
+  overflow-y: auto;
+  height: min(55vh, 480px);
+}
+.log-line { margin-bottom: .25rem; word-break: break-word; }
+.log-time { color: #8E8E96; }
+.log-get { color: #7CC4FF; }
+.log-post { color: #FFB86B; }
+.log-event { color: #7EE2A8; }
+.log-ui { color: #C9B6FF; }
+.log-err { color: #FF8A8A; }
+
+/* ===== Estado dos serviços ===== */
+.svc-status { display: flex; gap: .4rem; }
+.svc-pill {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .68rem; font-weight: 700; letter-spacing: .02em;
+  padding: .1rem .5rem; border-radius: 999px;
+  background: rgba(255, 255, 255, .16); color: #fff;
+}
+.svc-pill i { font-size: .5rem; color: #FFD27A; }
+.svc-pill.ok i { color: #7EE2A8; }
+.svc-pill.down i { color: #1F1F23; }
+.svc-pill.down { background: rgba(0, 0, 0, .25); }
+
+/* ===== Mapa ===== */
+.map-wrap { min-width: 0; }
+#map { width: 100%; height: 100%; }
+.map-toggle { position: absolute; top: .75rem; left: 3.5rem; z-index: 1000; }
+.map-legend {
+  position: absolute;
+  right: .75rem;
+  bottom: 1.75rem;
+  z-index: 1000;
+  background: rgba(255, 255, 255, .95);
+  border-radius: .5rem;
+  padding: .6rem .8rem;
+  font-size: .8rem;
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+}
+.legend-dot { width: .8rem; height: .8rem; border-radius: 3px; display: inline-block; background: var(--c, var(--mack-red)); }
+.legend-dot.legend-Via { height: 4px; border-radius: 2px; width: 1rem; }
+.legend-dot.legend-PontoDeInteresse { border-radius: 50%; }
+
+.leaflet-popup-content { margin: .75rem 1rem; font-family: var(--bs-body-font-family); }
+.popup-title { font-weight: 700; color: var(--mack-red-dark); }
+.popup-id { font-size: .75rem; color: var(--mack-gray); }
+.popup-table { font-size: .82rem; margin-top: .4rem; }
+.popup-table td { padding: .1rem .5rem .1rem 0; vertical-align: top; }
+.popup-table td:first-child { color: var(--mack-gray); }
+
+/* ===== Formulário de ingestão ===== */
+#submitFeedback { margin-bottom: 1rem; word-break: break-word; }
+.form-control.is-invalid:focus, .form-select.is-invalid:focus { box-shadow: 0 0 0 .2rem rgba(220, 53, 69, .25); }
+
+/* ===== Toast ===== */
+.toast { background: var(--mack-ink); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

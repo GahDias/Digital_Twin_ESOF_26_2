@@ -1,0 +1,9 @@
+{
+  "name": "mackenzie/gemeo-digital-campus",
+  "description": "Protótipo Grupo 5 - Visualização Espacial do Gêmeo Digital Urbano (Campus Mackenzie)",
+  "type": "project",
+  "require": {
+    "php": ">=8.1",
+    "twig/twig": "^3.8"
+  }
+}

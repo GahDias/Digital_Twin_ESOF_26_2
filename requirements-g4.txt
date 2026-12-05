@@ -1,6 +1,6 @@
 -r requirements.txt
-fastapi>=0.165,<1
-uvicorn>=0.55,<1
+fastapi>=0.110,<1
+uvicorn>=0.29,<1
 PyYAML>=6,<7
-httpx2
+httpx>=0.27
 pact-python>=4.2,<5

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ page_title }}{% endblock %}</title>
+
+  <link rel="stylesheet" href="/lib/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/lib/bootstrap-icons/bootstrap-icons.css">
+  <link rel="stylesheet" href="/lib/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/lib/leaflet-draw/leaflet.draw.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  {% block stylesheets %}{% endblock %}
+</head>
+<body>
+  {% block body %}{% endblock %}
+
+  <script src="/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="/lib/leaflet/leaflet.js"></script>
+  <script src="/lib/leaflet-draw/leaflet.draw.js"></script>
+  {% block javascripts %}{% endblock %}
+</body>
+</html>
